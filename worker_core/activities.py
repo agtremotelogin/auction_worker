@@ -1,0 +1,210 @@
+"""Temporal worker activities with strict pipeline isolation and step-level failure capture."""
+
+from __future__ import annotations
+
+import dataclasses
+import traceback as tb_mod
+from typing import Any
+
+from temporalio import activity
+from temporalio.exceptions import ApplicationError
+
+from worker_core.config import WorkerSettings
+from worker_core.contracts import (
+    ACTIVITY_DISCOVER_SUB_LINKS,
+    ACTIVITY_EXECUTE_SCRAPE_UNIT,
+    CONTRACT_VERSION,
+    PipelineKind,
+    ScrapeUnitResult,
+    ScrapeUnitTask,
+    StepLogEvent,
+    SubLinkDiscoveryResult,
+    SubLinkDiscoveryTask,
+)
+from worker_core.driver_compat import driver_execution_scope, get_driver_state
+from worker_core.ingest_client import IngestClient, IngestClientError
+from worker_core.scraper_adapter import (
+    execute_scrape_unit_with_adapter,
+    install_runtime_shims,
+    load_scraper_callable,
+)
+
+_EXPECTED_FOLDERS: dict[PipelineKind, str] = {
+    "keyword": "Scripts",
+    "cloud": "Scripts",
+    "alldata": "AllDataScript",
+}
+
+_NON_RETRYABLE_TYPES = (
+    ModuleNotFoundError,
+    AttributeError,
+    SyntaxError,
+    IndentationError,
+    TypeError,
+)
+
+
+def _safe_heartbeat(detail: str) -> None:
+    """Emit a Temporal activity heartbeat when running inside an activity context."""
+    try:
+        if activity.in_activity():
+            activity.heartbeat(detail)
+    except Exception:
+        pass
+
+
+def _current_attempt() -> int:
+    try:
+        if activity.in_activity():
+            return int(activity.info().attempt)
+    except Exception:
+        pass
+    return 1
+
+
+def _is_non_retryable(exc: Exception) -> bool:
+    if isinstance(exc, _NON_RETRYABLE_TYPES):
+        return True
+    if isinstance(exc, IngestClientError) and "rejected payload" in str(exc):
+        return True
+    return False
+
+
+def _build_step_error(
+    run_id: str,
+    pipeline: PipelineKind,
+    site_name: str,
+    keyword: str | None,
+    step_name: str,
+    exc: Exception,
+    target_url: str | None = None,
+) -> StepLogEvent:
+    return StepLogEvent(
+        run_id=run_id,
+        pipeline=pipeline,
+        site_name=site_name,
+        keyword=keyword,
+        step_name=step_name,
+        status="failed",
+        attempt=_current_attempt(),
+        target_url=target_url,
+        error_type=type(exc).__name__,
+        error_message=str(exc),
+        traceback=tb_mod.format_exc(),
+    )
+
+
+class WorkerActivities:
+    """Activity handlers strictly bound to a single pipeline kind."""
+
+    def __init__(self, allowed_pipeline: PipelineKind, settings: WorkerSettings) -> None:
+        self.allowed_pipeline = allowed_pipeline
+        self.settings = settings
+
+    def _validate_pipeline(self, contract_version: str, pipeline: PipelineKind) -> None:
+        if contract_version != CONTRACT_VERSION:
+            raise ApplicationError(
+                f"Contract version mismatch: worker={CONTRACT_VERSION}, task={contract_version}",
+                type="ContractMismatchError",
+                non_retryable=True,
+            )
+        if pipeline != self.allowed_pipeline:
+            raise ApplicationError(
+                f"Pipeline mismatch: worker is strictly bound to '{self.allowed_pipeline}', "
+                f"but received '{pipeline}'",
+                type="PipelineMismatchError",
+                non_retryable=True,
+            )
+
+    @activity.defn(name=ACTIVITY_DISCOVER_SUB_LINKS)
+    def discover_sub_links(self, task: SubLinkDiscoveryTask) -> SubLinkDiscoveryResult:
+        """Execute a `multiAuctionLink` sub-script (e.g. `crgllcLinkURL`) to list event URLs."""
+        self._validate_pipeline(task.contract_version, task.pipeline)
+        install_runtime_shims(self.settings)
+        folder = self.settings.worker_root_dir / "Scripts"
+
+        try:
+            with driver_execution_scope(heartbeat_fn=_safe_heartbeat):
+                _mod, fn = load_scraper_callable(folder, task.sub_script_name)
+                raw_urls = fn([])
+                urls = [str(u).strip() for u in (raw_urls or []) if u and str(u).strip()]
+                return SubLinkDiscoveryResult(urls=urls)
+        except ApplicationError:
+            raise
+        except Exception as exc:
+            state = get_driver_state()
+            step_err = _build_step_error(
+                run_id=task.run_id,
+                pipeline=task.pipeline,
+                site_name=task.site_name,
+                keyword=None,
+                step_name="sub_links",
+                exc=exc,
+                target_url=state.last_url if state else None,
+            )
+            raise ApplicationError(
+                f"[{step_err.step_name}] {step_err.error_type}: {step_err.error_message}",
+                dataclasses.asdict(step_err),
+                type=step_err.error_type or "SubLinkDiscoveryError",
+                non_retryable=_is_non_retryable(exc),
+            ) from exc
+
+    @activity.defn(name=ACTIVITY_EXECUTE_SCRAPE_UNIT)
+    def execute_scrape_unit(self, task: ScrapeUnitTask) -> ScrapeUnitResult:
+        """Run one scrape unit, flush batches to Master API, and return lightweight summary."""
+        self._validate_pipeline(task.contract_version, task.pipeline)
+        expected_folder = _EXPECTED_FOLDERS[self.allowed_pipeline]
+        if task.script_folder != expected_folder:
+            raise ApplicationError(
+                f"Script folder mismatch for pipeline '{self.allowed_pipeline}': "
+                f"expected '{expected_folder}', got '{task.script_folder}'",
+                type="ScriptFolderMismatchError",
+                non_retryable=True,
+            )
+
+        api_url = (task.master_api_url or self.settings.master_api_url).rstrip("/")
+        last_url_holder: dict[str, str | None] = {"url": task.site_link_url}
+
+        def _heartbeat_and_track(detail: str) -> None:
+            if detail.startswith("nav:"):
+                last_url_holder["url"] = detail[4:]
+            _safe_heartbeat(detail)
+
+        try:
+            with IngestClient(api_url) as ingest_client:
+                stats = execute_scrape_unit_with_adapter(
+                    task=task,
+                    settings=self.settings,
+                    ingest_client=ingest_client,
+                    heartbeat_fn=_heartbeat_and_track,
+                )
+            return ScrapeUnitResult(
+                run_id=task.run_id,
+                pipeline=task.pipeline,
+                site_id=task.site_id,
+                site_name=task.site_name,
+                keyword=task.keyword,
+                raw_count=stats.raw_count,
+                filtered_count=stats.filtered_count,
+                inserted_count=stats.inserted_count,
+                batches_sent=stats.batches_sent,
+                status="completed" if stats.filtered_count > 0 else "no_data",
+            )
+        except ApplicationError:
+            raise
+        except Exception as exc:
+            step_err = _build_step_error(
+                run_id=task.run_id,
+                pipeline=task.pipeline,
+                site_name=task.site_name,
+                keyword=task.keyword,
+                step_name="scrape_execute",
+                exc=exc,
+                target_url=last_url_holder["url"],
+            )
+            raise ApplicationError(
+                f"[{step_err.step_name}] {step_err.error_type}: {step_err.error_message}",
+                dataclasses.asdict(step_err),
+                type=step_err.error_type or "ScrapeExecutionError",
+                non_retryable=_is_non_retryable(exc),
+            ) from exc

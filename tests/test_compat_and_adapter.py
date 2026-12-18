@@ -1,0 +1,261 @@
+"""Tests for Chunk 5: driver_compat, worker_filters, scraper_adapter, and all 264 scrapers."""
+
+from __future__ import annotations
+
+import gzip
+import json
+import py_compile
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import httpx
+import pandas as pd
+
+from worker_core import worker_filters
+from worker_core.config import WorkerSettings
+from worker_core.contracts import FilterRuleSet, ScrapeUnitTask
+from worker_core.driver_compat import attach_selenium3_finders, driver_execution_scope
+from worker_core.ingest_client import IngestClient
+from worker_core.scraper_adapter import (
+    execute_scrape_unit_with_adapter,
+    install_runtime_shims,
+    load_scraper_callable,
+)
+
+
+def _install_fake_selenium_if_missing() -> None:
+    """Allow offline import testing of all 264 scrapers even if selenium isn't installed in CI."""
+    if "selenium" in sys.modules:
+        return
+    try:
+        import selenium  # noqa: F401
+        return
+    except ImportError:
+        pass
+
+    class _Dummy:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def get(self, _url: str) -> None:
+            pass
+
+        def __getattr__(self, _name):
+            return _Dummy()
+
+    def _make_mod(name: str) -> ModuleType:
+        mod = ModuleType(name)
+        sys.modules[name] = mod
+        return mod
+
+    sel = _make_mod("selenium")
+    wd = _make_mod("selenium.webdriver")
+    wd.Chrome = _Dummy
+    sel.webdriver = wd
+    for sub in (
+        "selenium.common",
+        "selenium.common.exceptions",
+        "selenium.webdriver.chrome",
+        "selenium.webdriver.chrome.options",
+        "selenium.webdriver.chrome.service",
+        "selenium.webdriver.common",
+        "selenium.webdriver.common.action_chains",
+        "selenium.webdriver.common.by",
+        "selenium.webdriver.common.desired_capabilities",
+        "selenium.webdriver.common.keys",
+        "selenium.webdriver.remote",
+        "selenium.webdriver.remote.webdriver",
+        "selenium.webdriver.remote.webelement",
+        "selenium.webdriver.support",
+        "selenium.webdriver.support.expected_conditions",
+        "selenium.webdriver.support.ui",
+    ):
+        m = _make_mod(sub)
+        for attr in (
+            "Options",
+            "Service",
+            "ActionChains",
+            "By",
+            "DesiredCapabilities",
+            "Keys",
+            "Select",
+            "WebDriverWait",
+            "TimeoutException",
+            "WebDriver",
+            "WebElement",
+        ):
+            setattr(m, attr, _Dummy)
+
+
+def test_attach_selenium3_finders_and_driver_scope():
+    class FakeDriver:
+        def __init__(self):
+            self.calls = []
+            self.quit_called = False
+
+        def find_element(self, by, val):
+            self.calls.append(("one", by, val))
+            return f"{by}:{val}"
+
+        def find_elements(self, by, val):
+            self.calls.append(("many", by, val))
+            return [f"{by}:{val}"]
+
+        def quit(self):
+            self.quit_called = True
+
+    attach_selenium3_finders(FakeDriver)
+    drv = FakeDriver()
+    assert drv.find_element_by_id("q") == "id:q"
+    assert drv.find_element_by_css_selector("div.a") == "css selector:div.a"
+    assert drv.find_elements_by_xpath("//a") == ["xpath://a"]
+
+    heartbeats = []
+    with driver_execution_scope(heartbeat_fn=heartbeats.append) as state:
+        state.drivers.append(drv)
+        state.record_navigation("https://example.com/lot/1")
+        assert state.last_url == "https://example.com/lot/1"
+
+    assert drv.quit_called is True
+    assert heartbeats == ["nav:https://example.com/lot/1"]
+
+
+def test_worker_filters_and_unique_lot_no_via_http():
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(gzip.decompress(request.content).decode("utf-8"))
+        return httpx.Response(200, json={"existing": {u: ("/seen" in u) for u in body["urls"]}})
+
+    http_client = httpx.Client(base_url="http://master.local:8000", transport=httpx.MockTransport(handler))
+    with IngestClient("http://master.local:8000", client=http_client) as ingest_client:
+        with worker_filters.filter_runtime_scope(url_checker=ingest_client):
+            assert worker_filters.uniqueLotNo("https://site.com/seen") == "Available"
+            assert worker_filters.uniqueLotNo("https://site.com/fresh") == "https://site.com/fresh"
+
+    assert worker_filters.saveImageInFolder("http://img", "site", "1") == "Not available"
+    assert worker_filters.removeSpecialChars("Steel Pipe - 10'!") == "Steel Pipe  10"
+
+    df = pd.DataFrame(
+        [
+            {"Item_Name": "Steel Pipe", "Description": "Carbon steel"},
+            {"Item_Name": "PVC Pipe", "Description": "Plastic"},
+            {"Item_Name": "Copper Wire", "Description": "Electrical"},
+        ]
+    )
+    rules = {"pipe": (["pvc", "plastic"], ["steel"])}
+    filtered = worker_filters.filterdataframe(df, ["Item_Name"], "Pipe", rules)
+    assert len(filtered) == 1
+    assert filtered.iloc[0]["Item_Name"] == "Steel Pipe"
+
+    # Missing keyword in rules should not raise NameError (legacy bug fix)
+    passthru = worker_filters.filterdataPosiNegiword(df, ["Item_Name", "Description"], "Unknown", rules)
+    assert len(passthru) == 3
+
+    mand_filtered = worker_filters.filterdataPosiMandtryword(df, ["Item_Name", "Description"], "Plate", {"plate": ["steel"]})
+    assert len(mand_filtered) == 1
+
+
+def test_all_264_scrapers_compile_and_resolve_under_shims():
+    _install_fake_selenium_if_missing()
+    settings = WorkerSettings(_env_file=None)
+    install_runtime_shims(settings, install_selenium=False)
+
+    root = settings.worker_root_dir
+    total_checked = 0
+    for folder_name in ("Scripts", "AllDataScript"):
+        folder = root / folder_name
+        py_files = sorted(folder.glob("*.py"))
+        assert len(py_files) > 0
+        for py_file in py_files:
+            py_compile.compile(str(py_file), doraise=True)
+            _mod, fn = load_scraper_callable(folder, py_file.name)
+            assert callable(fn)
+            total_checked += 1
+
+    assert total_checked == 264
+
+
+def test_execute_scrape_unit_with_adapter_end_to_end(tmp_path: Path):
+    scripts_dir = tmp_path / "Scripts"
+    scripts_dir.mkdir(parents=True)
+    (scripts_dir / "demo_site.py").write_text(
+        """
+import configparser
+import pandas as pd
+from filterScripts import removeSpecialChars, saveImageInFolder
+
+config = configparser.RawConfigParser()
+config.read('../conf/expert.properties')
+_raw = config.get('GlobalConfig', 'expert.global.datafloder.raw.path')
+
+def demo_site(keyword, SiteName, negitivePostiveKeyword, lengthOfDataFrame, FinalInsertedCount, FinalInsertedCountDF):
+    img = saveImageInFolder('https://img/1.jpg', SiteName, '10')
+    df = pd.DataFrame([
+        {
+            'Lot_No': '10',
+            'Item_Name': removeSpecialChars('Steel Pipe!'),
+            'Description': 'Seamless carbon steel',
+            'Location': 'Houston TX',
+            'Auction_Type': 'Online',
+            'AuctionDate': '12/30/2026',
+            'Auctioneer': 'Demo',
+            'URL': 'https://demo/10',
+            'Img_URL': 'https://img/1.jpg',
+            'imageName': img,
+        },
+        {
+            'Lot_No': '11',
+            'Item_Name': 'PVC Pipe',
+            'Description': 'Plastic',
+            'Location': 'Houston TX',
+            'Auction_Type': 'Online',
+            'AuctionDate': '12/30/2026',
+            'Auctioneer': 'Demo',
+            'URL': 'https://demo/11',
+            'Img_URL': 'https://img/2.jpg',
+            'imageName': img,
+        },
+    ])
+    return [2, 2, df]
+""",
+        encoding="utf-8",
+    )
+
+    uploaded = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(gzip.decompress(request.content).decode("utf-8"))
+        uploaded.append(body)
+        return httpx.Response(
+            200,
+            json={
+                "run_id": body["run_id"],
+                "batch_seq": body["batch_seq"],
+                "received_count": len(body["lots"]),
+                "upserted_count": len(body["lots"]),
+            },
+        )
+
+    settings = WorkerSettings(_env_file=None, worker_root_dir=tmp_path)
+    task = ScrapeUnitTask(
+        contract_version="1.0",
+        run_id="run-demo",
+        pipeline="cloud",
+        site_id=42,
+        site_name="demo_site",
+        site_category=None,
+        script_folder="Scripts",
+        script_name="demo_site.py",
+        keyword="Pipe",
+        filter_rules=FilterRuleSet(negative_positive={"pipe": (["pvc"], ["steel"])}),
+    )
+
+    http_client = httpx.Client(base_url="http://master.local:8000", transport=httpx.MockTransport(handler))
+    with IngestClient("http://master.local:8000", client=http_client) as ingest_client:
+        stats = execute_scrape_unit_with_adapter(task, settings, ingest_client)
+
+    assert stats.raw_count == 2
+    assert stats.filtered_count == 1  # PVC filtered out by post-scrape filter
+    assert stats.inserted_count == 1
+    assert stats.batches_sent == 1
+    assert uploaded[0]["lots"][0]["item_name"] == "Steel Pipe"

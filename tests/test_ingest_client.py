@@ -1,0 +1,186 @@
+"""Tests for Chunk 4: IngestClient and universal BatchFlusher."""
+
+from __future__ import annotations
+
+import gzip
+import json
+
+import httpx
+import pandas as pd
+import pytest
+
+from worker_core.contracts import LotRecord
+from worker_core.ingest_client import BatchFlusher, IngestClient, IngestClientError
+
+
+def _mock_transport(handler):
+    return httpx.Client(base_url="http://master.local:8000", transport=httpx.MockTransport(handler))
+
+
+def test_flusher_triggers_on_500_rows_and_end_of_task():
+    captured_reqs = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers["Content-Encoding"] == "gzip"
+        body = json.loads(gzip.decompress(request.content).decode("utf-8"))
+        captured_reqs.append(body)
+        return httpx.Response(
+            200,
+            json={
+                "run_id": body["run_id"],
+                "batch_seq": body["batch_seq"],
+                "received_count": len(body["lots"]),
+                "upserted_count": len(body["lots"]),
+            },
+        )
+
+    with IngestClient("http://master.local:8000", client=_mock_transport(handler), sleep_fn=lambda _: None) as client:
+        flusher = BatchFlusher(
+            client=client,
+            run_id="run-1",
+            pipeline="keyword",
+            site_id=3,
+            site_name="allsurplus",
+            keyword="Pipe",
+            batch_size=500,
+            flush_interval_sec=300.0,
+        )
+        df = pd.DataFrame(
+            [
+                {
+                    "Lot_No": f"L-{i}",
+                    "Item_Name": f"Pipe {i}",
+                    "Description": "Desc",
+                    "Location": "TX",
+                    "Auction_Type": "Online",
+                    "AuctionDate": "12/20/2026",
+                    "Auctioneer": "Allsurplus",
+                    "URL": f"https://example.com/{i}",
+                    "Img_URL": f"https://example.com/{i}.jpg",
+                }
+                for i in range(1230)
+            ]
+        )
+        flusher.add_dataframe(df)
+
+    assert [len(r["lots"]) for r in captured_reqs] == [500, 500, 230]
+    assert [r["is_final_batch"] for r in captured_reqs] == [False, False, True]
+    assert [r["batch_seq"] for r in captured_reqs] == [1, 2, 3]
+    assert flusher.total_upserted == 1230
+    assert flusher.batches_sent == 3
+
+
+def test_flusher_triggers_on_5_minute_interval():
+    captured_reqs = []
+    fake_now = [1000.0]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(gzip.decompress(request.content).decode("utf-8"))
+        captured_reqs.append(body)
+        return httpx.Response(
+            200,
+            json={
+                "run_id": body["run_id"],
+                "batch_seq": body["batch_seq"],
+                "received_count": len(body["lots"]),
+                "upserted_count": len(body["lots"]),
+            },
+        )
+
+    with IngestClient("http://master.local:8000", client=_mock_transport(handler)) as client:
+        flusher = BatchFlusher(
+            client=client,
+            run_id="run-slow",
+            pipeline="alldata",
+            site_id=9,
+            site_name="hibid",
+            batch_size=500,
+            flush_interval_sec=300.0,
+            clock=lambda: fake_now[0],
+        )
+
+        flusher.add(LotRecord(lot_no="1", item_name="Item 1"))
+        flusher.add(LotRecord(lot_no="2", item_name="Item 2"))
+        assert len(captured_reqs) == 0  # under 500 rows and under 5 minutes
+
+        # Advance fake clock by 301 seconds (5+ minutes) -> next item triggers flush
+        fake_now[0] += 301.0
+        flusher.add(LotRecord(lot_no="3", item_name="Item 3"))
+        assert len(captured_reqs) == 1
+        assert len(captured_reqs[0]["lots"]) == 3
+        assert captured_reqs[0]["is_final_batch"] is False
+
+        # Add 1 more and close -> final flush
+        flusher.add(LotRecord(lot_no="4", item_name="Item 4"))
+        flusher.close()
+        assert len(captured_reqs) == 2
+        assert len(captured_reqs[1]["lots"]) == 1
+        assert captured_reqs[1]["is_final_batch"] is True
+
+
+def test_ingest_client_retries_5xx_and_fails_fast_on_400():
+    attempts = [0]
+
+    def flaky_handler(request: httpx.Request) -> httpx.Response:
+        attempts[0] += 1
+        if attempts[0] < 3:
+            return httpx.Response(503, text="Service Unavailable")
+        body = json.loads(gzip.decompress(request.content).decode("utf-8"))
+        return httpx.Response(
+            200,
+            json={
+                "run_id": body["run_id"],
+                "batch_seq": body["batch_seq"],
+                "received_count": len(body["lots"]),
+                "upserted_count": len(body["lots"]),
+            },
+        )
+
+    with IngestClient(
+        "http://master.local:8000",
+        client=_mock_transport(flaky_handler),
+        max_retries=3,
+        backoff_base_sec=0.01,
+        sleep_fn=lambda _: None,
+    ) as client:
+        flusher = BatchFlusher(client=client, run_id="r", pipeline="cloud", site_id=1, site_name="aucto", keyword="Pump")
+        flusher.add(LotRecord(lot_no="1", item_name="Pump"))
+        resps = flusher.close()
+        assert len(resps) == 1
+        assert attempts[0] == 3
+
+    bad_attempts = [0]
+
+    def bad_request_handler(_request: httpx.Request) -> httpx.Response:
+        bad_attempts[0] += 1
+        return httpx.Response(400, text="Bad contract")
+
+    with IngestClient(
+        "http://master.local:8000",
+        client=_mock_transport(bad_request_handler),
+        max_retries=3,
+        sleep_fn=lambda _: None,
+    ) as client:
+        flusher = BatchFlusher(client=client, run_id="r2", pipeline="cloud", site_id=1, site_name="aucto", keyword="Pump")
+        flusher.add(LotRecord(lot_no="1", item_name="Pump"))
+        with pytest.raises(IngestClientError, match="400"):
+            flusher.close()
+        assert bad_attempts[0] == 1  # no retry on 4xx
+
+
+def test_check_url_exists_caches_results():
+    http_calls = [0]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        http_calls[0] += 1
+        body = json.loads(gzip.decompress(request.content).decode("utf-8"))
+        return httpx.Response(
+            200,
+            json={"existing": {u: u.endswith("/known") for u in body["urls"]}},
+        )
+
+    with IngestClient("http://master.local:8000", client=_mock_transport(handler)) as client:
+        assert client.check_url_exists("https://site.com/known") is True
+        assert client.check_url_exists("https://site.com/known") is True  # served from cache
+        assert client.check_url_exists("https://site.com/new") is False
+        assert http_calls[0] == 2  # only 2 distinct URLs queried over HTTP
