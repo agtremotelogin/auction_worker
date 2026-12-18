@@ -196,7 +196,9 @@ def apply_post_scrape_filters(
     """Apply Master-equivalent post-scrape keyword filters on the worker."""
     if df is None or df.empty:
         return pd.DataFrame()
-    if task.pipeline == "alldata" or task.site_link_url or not task.keyword:
+    # Legacy applied post-scrape filters only to the keyword pipeline (not cloud, all-data,
+    # or multiAuctionLink units).
+    if task.pipeline != "keyword" or task.site_link_url or not task.keyword:
         return df
 
     rules: FilterRuleSet = task.filter_rules or FilterRuleSet()

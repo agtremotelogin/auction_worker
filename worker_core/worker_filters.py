@@ -149,6 +149,9 @@ def filterdataPosiNegiword(
     if not rule:
         return datadf
     _negwords, poswords = rule
+    if not [w for w in poswords if w and w.strip()]:
+        # No positive words configured (empty `Pos`): keep all rows, as legacy did.
+        return datadf
     return positivefilter(datadf, columnslist, poswords)
 
 
@@ -163,4 +166,7 @@ def filterdataPosiMandtryword(
     if not rule:
         return datadf
     mandword = rule[0] if isinstance(rule, tuple) else rule
+    if not [w for w in mandword if w and w.strip()]:
+        # No mandatory words configured: keep all rows, as legacy did.
+        return datadf
     return mandatoryfilter(datadf, columnslist, mandword)

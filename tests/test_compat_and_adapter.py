@@ -240,7 +240,7 @@ def demo_site(keyword, SiteName, negitivePostiveKeyword, lengthOfDataFrame, Fina
     task = ScrapeUnitTask(
         contract_version="1.0",
         run_id="run-demo",
-        pipeline="cloud",
+        pipeline="keyword",  # post-scrape filters apply to the keyword pipeline only
         site_id=42,
         site_name="demo_site",
         site_category=None,
@@ -259,3 +259,38 @@ def demo_site(keyword, SiteName, negitivePostiveKeyword, lengthOfDataFrame, Fina
     assert stats.inserted_count == 1
     assert stats.batches_sent == 1
     assert uploaded[0]["lots"][0]["item_name"] == "Steel Pipe"
+
+
+def test_legacy_parity_post_scrape_filters():
+    from worker_core.scraper_adapter import apply_post_scrape_filters
+
+    df = pd.DataFrame({"Item_Name": ["lathe machine", "office chair"], "Description": ["metal", "wood"]})
+    cols = ["Item_Name", "Description"]
+
+    # Empty Pos list -> no positive filter, keep all rows (legacy behaviour)
+    assert len(worker_filters.filterdataPosiNegiword(df, cols, "lathe", {"lathe": ([], [])})) == 2
+    assert len(worker_filters.filterdataPosiNegiword(df, cols, "lathe", {"lathe": ([], ["", " "])})) == 2
+    # Real positive words still filter
+    assert len(worker_filters.filterdataPosiNegiword(df, cols, "lathe", {"lathe": ([], ["lathe"])})) == 1
+    # Empty mandatory list -> keep all rows
+    assert len(worker_filters.filterdataPosiMandtryword(df, cols, "plate", {"plate": []})) == 2
+
+    rules = FilterRuleSet(negative_positive={"lathe": ([], ["lathe"])})
+
+    def task(pipeline: str) -> ScrapeUnitTask:
+        return ScrapeUnitTask(
+            contract_version="1.0",
+            run_id="r",
+            pipeline=pipeline,
+            site_id=1,
+            site_name="s",
+            site_category=None,
+            script_folder="Scripts",
+            script_name="s.py",
+            keyword="lathe",
+            filter_rules=rules,
+        )
+
+    # Keyword pipeline is post-filtered; cloud is not (legacy CloudMaster saved raw results)
+    assert len(apply_post_scrape_filters(df, task("keyword"))) == 1
+    assert len(apply_post_scrape_filters(df, task("cloud"))) == 2
