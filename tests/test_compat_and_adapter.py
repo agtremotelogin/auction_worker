@@ -294,3 +294,36 @@ def test_legacy_parity_post_scrape_filters():
     # Keyword pipeline is post-filtered; cloud is not (legacy CloudMaster saved raw results)
     assert len(apply_post_scrape_filters(df, task("keyword"))) == 1
     assert len(apply_post_scrape_filters(df, task("cloud"))) == 2
+
+
+def test_cleanup_skips_drivers_the_scraper_already_quit():
+    from worker_core.driver_compat import DriverExecutionState
+
+    class FakeDriver:
+        def __init__(self, already_quit: bool) -> None:
+            self.quit_calls = 0
+            if already_quit:
+                self._worker_quit = True
+
+        def quit(self) -> None:
+            self.quit_calls += 1
+
+    state = DriverExecutionState()
+    closed_by_scraper, still_open = FakeDriver(True), FakeDriver(False)
+    state.drivers.extend([closed_by_scraper, still_open])
+    state.cleanup()
+
+    assert closed_by_scraper.quit_calls == 0  # no second quit -> no retry noise
+    assert still_open.quit_calls == 1  # Chromes the scraper left open are still closed
+
+
+def test_patched_quit_marks_driver_even_if_quit_fails():
+    import contextlib
+
+    from selenium.webdriver.remote.webdriver import WebDriver
+
+    install_runtime_shims(WorkerSettings(_env_file=None))
+    drv = object.__new__(WebDriver)  # bare instance: the real quit() raises
+    with contextlib.suppress(Exception):
+        drv.quit()
+    assert getattr(drv, "_worker_quit", False) is True

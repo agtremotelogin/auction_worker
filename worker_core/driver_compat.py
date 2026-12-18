@@ -46,6 +46,8 @@ class DriverExecutionState:
 
     def cleanup(self) -> None:
         for drv in self.drivers:
+            if getattr(drv, "_worker_quit", False):
+                continue  # the scraper already closed this Chrome itself
             with contextlib.suppress(Exception):
                 drv.quit()
         self.drivers.clear()
@@ -122,6 +124,19 @@ def install_selenium_compat(
             return orig_get(self, url)
 
         WebDriver.get = _tracked_get  # type: ignore[method-assign]
+
+    if hasattr(WebDriver, "quit"):
+        orig_quit = WebDriver.quit
+
+        def _tracked_quit(self) -> None:
+            # Mark the driver as closed so cleanup does not quit it a second time
+            # (a second quit retries against a dead chromedriver for ~12s).
+            try:
+                return orig_quit(self)
+            finally:
+                self._worker_quit = True
+
+        WebDriver.quit = _tracked_quit  # type: ignore[method-assign]
     WebDriver._worker_get_patched = True  # type: ignore[attr-defined]
 
     orig_chrome = webdriver.Chrome
