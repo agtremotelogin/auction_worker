@@ -268,3 +268,37 @@ def cancel_site(keyword, site_link_url, a, b):
     )
     with pytest.raises(CancelledError):
         kw_worker.discover_sub_links(sub_task)
+
+
+def test_step_error_payload_is_bounded_for_temporal_size_limit(tmp_path: Path):
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    (scripts / "huge_selenium_err.py").write_text(
+        """
+def huge_selenium_err(keyword, site_link_url, a, b):
+    noisy = "Message: element not interactable\\nStacktrace:\\nSymbols not available.\\n" + ("\\t(No symbol) [0x1234]\\n" * 40)
+    raise RuntimeError(noisy)
+""",
+        encoding="utf-8",
+    )
+    settings = WorkerSettings(_env_file=None, worker_root_dir=tmp_path)
+    kw_worker = WorkerActivities(allowed_pipeline="keyword", settings=settings)
+    task = ScrapeUnitTask(
+        contract_version=CONTRACT_VERSION,
+        run_id="run-size-1",
+        pipeline="keyword",
+        site_id=3,
+        site_name="allsurplus",
+        site_category=None,
+        script_folder="Scripts",
+        script_name="huge_selenium_err.py",
+        keyword="Lathe",
+    )
+    with pytest.raises(ApplicationError) as exc_info:
+        kw_worker.execute_scrape_unit(task)
+    assert exc_info.value.__cause__ is None
+    assert "Stacktrace:" not in str(exc_info.value)
+    assert "Symbols not available" not in str(exc_info.value)
+    detail = exc_info.value.details[0]
+    assert len(detail["traceback"]) <= 900
+    assert "huge_selenium_err.py" in detail["traceback"]

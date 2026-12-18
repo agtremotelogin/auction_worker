@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import dataclasses
+import logging
 import traceback as tb_mod
 from typing import Any
 
 from temporalio import activity
 from temporalio.exceptions import ApplicationError, CancelledError
+
+logger = logging.getLogger(__name__)
 
 from worker_core.config import WorkerSettings
 from worker_core.contracts import (
@@ -80,6 +83,30 @@ def _is_non_retryable(exc: Exception) -> bool:
     return False
 
 
+def _compact_error_message(exc: Exception, max_chars: int = 350) -> str:
+    """Strip noisy Selenium native C++ backtrace trailers and bound length for Temporal UI."""
+    msg = str(exc)
+    if "Stacktrace:" in msg:
+        msg = msg.split("Stacktrace:", 1)[0].strip()
+    msg = " ".join(msg.splitlines()).strip()
+    if len(msg) > max_chars:
+        return msg[: max_chars - 3] + "..."
+    return msg
+
+
+def _compact_traceback(exc: Exception, max_chars: int = 850) -> str:
+    """Build a compact Python traceback ending with the clean error (without C++ Stacktrace noise)."""
+    frames = "".join(tb_mod.format_tb(exc.__traceback__))
+    clean_tb = f"{frames}{type(exc).__name__}: {_compact_error_message(exc)}"
+    if len(clean_tb) <= max_chars:
+        return clean_tb
+    tail = clean_tb[-(max_chars - 24) :]
+    first_nl = tail.find("\n")
+    if first_nl != -1 and first_nl < 120:
+        tail = tail[first_nl + 1 :]
+    return "...[truncated]...\n" + tail
+
+
 def _build_step_error(
     run_id: str,
     pipeline: PipelineKind,
@@ -99,8 +126,8 @@ def _build_step_error(
         attempt=_current_attempt(),
         target_url=target_url,
         error_type=type(exc).__name__,
-        error_message=str(exc),
-        traceback=tb_mod.format_exc(),
+        error_message=_compact_error_message(exc),
+        traceback=_compact_traceback(exc),
     )
 
 
@@ -147,6 +174,11 @@ class WorkerActivities:
             raise
         except Exception as exc:
             state = get_driver_state()
+            logger.exception(
+                "Sub-link discovery failed | site=%s script=%s",
+                task.site_name,
+                task.sub_script_name,
+            )
             step_err = _build_step_error(
                 run_id=task.run_id,
                 pipeline=task.pipeline,
@@ -161,7 +193,7 @@ class WorkerActivities:
                 dataclasses.asdict(step_err),
                 type=step_err.error_type or "SubLinkDiscoveryError",
                 non_retryable=_is_non_retryable(exc),
-            ) from exc
+            ) from None
 
     @activity.defn(name=ACTIVITY_EXECUTE_SCRAPE_UNIT)
     def execute_scrape_unit(self, task: ScrapeUnitTask) -> ScrapeUnitResult:
@@ -210,6 +242,12 @@ class WorkerActivities:
         except ApplicationError:
             raise
         except Exception as exc:
+            logger.exception(
+                "Scrape unit failed | pipeline=%s site=%s keyword=%s",
+                task.pipeline,
+                task.site_name,
+                task.keyword,
+            )
             step_err = _build_step_error(
                 run_id=task.run_id,
                 pipeline=task.pipeline,
@@ -224,4 +262,4 @@ class WorkerActivities:
                 dataclasses.asdict(step_err),
                 type=step_err.error_type or "ScrapeExecutionError",
                 non_retryable=_is_non_retryable(exc),
-            ) from exc
+            ) from None
