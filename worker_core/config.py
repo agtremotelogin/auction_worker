@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -37,6 +38,11 @@ class WorkerSettings(BaseSettings):
 
     # Base folder containing Scripts/ and AllDataScript/
     worker_root_dir: Path = Path(__file__).resolve().parent.parent
+
+    # Per-VM rotating worker logs (defaults to <worker_root_dir>/logs)
+    worker_log_dir: Path | None = None
+    worker_log_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
+    worker_log_backup_count: int = Field(default=10, ge=1)
 
 
 def get_worker_settings() -> WorkerSettings:

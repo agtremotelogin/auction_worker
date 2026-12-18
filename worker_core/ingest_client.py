@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import gzip
 import json
+import logging
 import time
 from typing import Any, Callable, Iterable
 
@@ -21,6 +22,7 @@ from worker_core.contracts import (
 )
 
 _RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+logger = logging.getLogger(__name__)
 
 
 class IngestClientError(RuntimeError):
@@ -73,11 +75,11 @@ class IngestClient:
                 resp = self._client.post(path, content=compressed, headers=headers)
                 if resp.status_code in _RETRYABLE_STATUS_CODES:
                     raise IngestClientError(
-                        f"Master API {path} returned retryable status {resp.status_code}: {resp.text}"
+                        f"Master API {path} returned retryable status {resp.status_code}"
                     )
                 if resp.status_code >= 400:
                     raise IngestClientError(
-                        f"Master API {path} rejected payload ({resp.status_code}): {resp.text}"
+                        f"Master API {path} rejected payload ({resp.status_code})"
                     )
                 return resp.json()
             except (httpx.RequestError, IngestClientError) as exc:
@@ -86,6 +88,13 @@ class IngestClient:
                     raise
                 last_exc = exc
                 if attempt < self.max_retries:
+                    logger.warning(
+                        "Transient Master API failure | endpoint=%s attempt=%d/%d error_type=%s",
+                        path,
+                        attempt + 1,
+                        self.max_retries + 1,
+                        type(exc).__name__,
+                    )
                     self._sleep(self.backoff_base_sec * (2**attempt))
                     continue
                 break
@@ -240,6 +249,13 @@ class BatchFlusher:
             self.batches_sent += 1
             self.total_received += resp.received_count
             self.total_upserted += resp.upserted_count
+            logger.info(
+                "Ingest batch acknowledged | batch_seq=%d received=%d upserted=%d final=%s",
+                resp.batch_seq,
+                resp.received_count,
+                resp.upserted_count,
+                chunk_is_final,
+            )
             responses.append(resp)
             if self._on_flush is not None:
                 self._on_flush(resp)

@@ -31,6 +31,7 @@ from worker_core.scraper_adapter import (
     install_runtime_shims,
     load_scraper_callable,
 )
+from worker_core.worker_logging import log_worker_activity, update_worker_log_context
 
 _EXPECTED_FOLDERS: dict[PipelineKind, str] = {
     "keyword": "Scripts",
@@ -55,6 +56,8 @@ def _raise_if_cancelled() -> None:
 
 def _safe_heartbeat(detail: str) -> None:
     """Emit a Temporal activity heartbeat and abort immediately if cancelled."""
+    if detail.startswith("nav:"):
+        update_worker_log_context(target_url=detail[4:])
     _raise_if_cancelled()
     try:
         if activity.in_activity():
@@ -154,6 +157,7 @@ class WorkerActivities:
             )
 
     @activity.defn(name=ACTIVITY_DISCOVER_SUB_LINKS)
+    @log_worker_activity
     def discover_sub_links(self, task: SubLinkDiscoveryTask) -> SubLinkDiscoveryResult:
         """Execute a `multiAuctionLink` sub-script (e.g. `crgllcLinkURL`) to list event URLs."""
         self._validate_pipeline(task.contract_version, task.pipeline)
@@ -196,6 +200,7 @@ class WorkerActivities:
             ) from None
 
     @activity.defn(name=ACTIVITY_EXECUTE_SCRAPE_UNIT)
+    @log_worker_activity
     def execute_scrape_unit(self, task: ScrapeUnitTask) -> ScrapeUnitResult:
         """Run one scrape unit, flush batches to Master API, and return lightweight summary."""
         self._validate_pipeline(task.contract_version, task.pipeline)

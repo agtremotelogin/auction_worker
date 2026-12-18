@@ -31,6 +31,18 @@ python worker_cloud.py     # polls worker-cloud   (Scripts/)
 
 To scale horizontally, deploy more Windows VMs running the desired `worker_*.py` entrypoint against the same Temporal Cloud namespace.
 
+## Local Worker Logs
+
+Each worker writes to the console and to a local rotating log file on that VM. By default, files are stored in `logs/` under the worker repository:
+
+* `logs/worker-keyword.log`
+* `logs/worker-alldata.log`
+* `logs/worker-cloud.log`
+
+Set `WORKER_LOG_DIR` to use another local folder. Each file rotates at 10 MiB by default and keeps 10 backups (`.log.1`, `.log.2`, and so on). Configure the limit with `WORKER_LOG_MAX_BYTES` and `WORKER_LOG_BACKUP_COUNT`. The `logs/` directory is excluded from Git. Worker-added records include activity lifecycle, run/site/keyword/attempt context, scrape counts, and exception tracebacks; they do not intentionally include lot payloads or credential values. Legacy scraper modules may emit their own messages, so review any custom scraper logging before handling the files as sensitive operational data.
+
+With the defaults, each pipeline uses about 110 MiB at most for its active log and backups. Logs are local to the VM, so copy them from that machine when investigating an issue.
+
 ## Universal `BatchFlusher` Behavior
 Workers flush scraped lots to `MASTER_API_URL/api/v1/ingest/batch` (gzipped) whenever **any** threshold is reached:
 1. `500` rows buffered (`INGEST_BATCH_SIZE`), **or**
