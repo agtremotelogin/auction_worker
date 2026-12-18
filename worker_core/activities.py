@@ -7,7 +7,7 @@ import traceback as tb_mod
 from typing import Any
 
 from temporalio import activity
-from temporalio.exceptions import ApplicationError
+from temporalio.exceptions import ApplicationError, CancelledError
 
 from worker_core.config import WorkerSettings
 from worker_core.contracts import (
@@ -44,11 +44,21 @@ _NON_RETRYABLE_TYPES = (
 )
 
 
+def _raise_if_cancelled() -> None:
+    """Raise Temporal CancelledError when the in-flight activity is cancelled."""
+    if activity.in_activity() and activity.is_cancelled():
+        raise CancelledError("Activity cancelled via Temporal")
+
+
 def _safe_heartbeat(detail: str) -> None:
-    """Emit a Temporal activity heartbeat when running inside an activity context."""
+    """Emit a Temporal activity heartbeat and abort immediately if cancelled."""
+    _raise_if_cancelled()
     try:
         if activity.in_activity():
             activity.heartbeat(detail)
+            _raise_if_cancelled()
+    except CancelledError:
+        raise
     except Exception:
         pass
 
@@ -120,6 +130,7 @@ class WorkerActivities:
     def discover_sub_links(self, task: SubLinkDiscoveryTask) -> SubLinkDiscoveryResult:
         """Execute a `multiAuctionLink` sub-script (e.g. `crgllcLinkURL`) to list event URLs."""
         self._validate_pipeline(task.contract_version, task.pipeline)
+        _raise_if_cancelled()
         install_runtime_shims(self.settings)
         folder = self.settings.worker_root_dir / "Scripts"
 
@@ -127,8 +138,11 @@ class WorkerActivities:
             with driver_execution_scope(heartbeat_fn=_safe_heartbeat):
                 _mod, fn = load_scraper_callable(folder, task.sub_script_name)
                 raw_urls = fn([])
+                _raise_if_cancelled()
                 urls = [str(u).strip() for u in (raw_urls or []) if u and str(u).strip()]
                 return SubLinkDiscoveryResult(urls=urls)
+        except CancelledError:
+            raise
         except ApplicationError:
             raise
         except Exception as exc:
@@ -171,6 +185,7 @@ class WorkerActivities:
             _safe_heartbeat(detail)
 
         try:
+            _raise_if_cancelled()
             with IngestClient(api_url) as ingest_client:
                 stats = execute_scrape_unit_with_adapter(
                     task=task,
@@ -190,6 +205,8 @@ class WorkerActivities:
                 batches_sent=stats.batches_sent,
                 status="completed" if stats.filtered_count > 0 else "no_data",
             )
+        except CancelledError:
+            raise
         except ApplicationError:
             raise
         except Exception as exc:

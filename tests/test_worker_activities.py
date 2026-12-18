@@ -33,6 +33,7 @@ def _install_fake_temporalio_if_missing() -> None:
 
     act_mod.defn = defn
     act_mod.in_activity = lambda: False
+    act_mod.is_cancelled = lambda: False
     act_mod.heartbeat = lambda *_a, **_kw: None
 
     class ApplicationError(Exception):
@@ -42,7 +43,11 @@ def _install_fake_temporalio_if_missing() -> None:
             self.type = type
             self.non_retryable = non_retryable
 
+    class CancelledError(Exception):
+        pass
+
     exc_mod.ApplicationError = ApplicationError
+    exc_mod.CancelledError = CancelledError
 
     class _Dummy:
         def __init__(self, *a, **kw):
@@ -66,7 +71,8 @@ def _install_fake_temporalio_if_missing() -> None:
 
 _install_fake_temporalio_if_missing()
 
-from temporalio.exceptions import ApplicationError  # noqa: E402
+from temporalio.exceptions import ApplicationError, CancelledError  # noqa: E402
+from worker_core import activities as activities_mod  # noqa: E402
 from worker_core.activities import WorkerActivities  # noqa: E402
 from worker_core.config import WorkerSettings  # noqa: E402
 from worker_core.contracts import (  # noqa: E402
@@ -200,3 +206,65 @@ def demoLinkURL(urls):
         )
     )
     assert res.urls == ["https://site.com/auc/1", "https://site.com/auc/2"]
+
+
+def test_worker_activity_cancellation_stops_scraper_and_closes_driver(tmp_path: Path, monkeypatch):
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    (scripts / "cancel_site.py").write_text(
+        """
+from filterScripts import uniqueLotNo
+
+def cancel_site(keyword, site_link_url, a, b):
+    uniqueLotNo("https://example.com/lot/1")
+    raise AssertionError("Scraper should have aborted on cancellation")
+""",
+        encoding="utf-8",
+    )
+
+    state = {"cancelled": False, "quit_called": False}
+
+    class FakeDriver:
+        def quit(self):
+            state["quit_called"] = True
+
+    monkeypatch.setattr(activities_mod.activity, "in_activity", lambda: True)
+    monkeypatch.setattr(activities_mod.activity, "is_cancelled", lambda: state["cancelled"])
+
+    def _heartbeat(_detail):
+        st = activities_mod.get_driver_state()
+        if st is not None and not st.drivers:
+            st.drivers.append(FakeDriver())
+        state["cancelled"] = True
+
+    monkeypatch.setattr(activities_mod.activity, "heartbeat", _heartbeat)
+
+    settings = WorkerSettings(_env_file=None, worker_root_dir=tmp_path)
+    kw_worker = WorkerActivities(allowed_pipeline="keyword", settings=settings)
+
+    task = ScrapeUnitTask(
+        contract_version=CONTRACT_VERSION,
+        run_id="run-cancel-1",
+        pipeline="keyword",
+        site_id=9,
+        site_name="cancel_site",
+        site_category=None,
+        script_folder="Scripts",
+        script_name="cancel_site.py",
+        keyword="Lathe",
+    )
+    with pytest.raises(CancelledError):
+        kw_worker.execute_scrape_unit(task)
+    assert state["quit_called"] is True
+
+    # discover_sub_links also propagates CancelledError immediately when cancelled
+    sub_task = SubLinkDiscoveryTask(
+        contract_version=CONTRACT_VERSION,
+        run_id="run-cancel-sub",
+        pipeline="keyword",
+        site_id=9,
+        site_name="cancel_site",
+        sub_script_name="cancel_site.py",
+    )
+    with pytest.raises(CancelledError):
+        kw_worker.discover_sub_links(sub_task)

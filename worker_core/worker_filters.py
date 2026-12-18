@@ -9,6 +9,8 @@ from typing import Any
 
 import pandas as pd
 
+from worker_core.driver_compat import get_driver_state
+
 _ACTIVE_URL_CHECKER: contextvars.ContextVar[Any] = contextvars.ContextVar(
     "worker_active_url_checker", default=None
 )
@@ -40,6 +42,10 @@ def removeSpecialChars(mystring: Any) -> str:
 
 def uniqueLotNo(URL: str) -> str:
     """Check URL existence via Master HTTP API instead of direct SQL Server queries."""
+    state = get_driver_state()
+    if state is not None:
+        state.pulse("url_check")
+
     clean_url = (URL or "").strip()
     if not clean_url:
         return clean_url
