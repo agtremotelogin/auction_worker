@@ -1,0 +1,108 @@
+checked_at,site_id,site_name,script_name,keyword,status,raw_count,filtered_count,seconds,error_type,error,last_url,hist_keyword_rows,hist_site_rows,hist_last_run
+2026-12-19T21:04:07,1,bidSpotter,BidSpoter.py,Plate,error,0,0,11,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""[id=""main-search-term""]""}",https://www.bidspotter.com/en-us,126,20197,2026-02-22
+2026-12-19T21:04:07,3,bidSpotterUK,BidSpoterUK.py,Pipe,error,0,0,20,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""[id=""main-search-term""]""}",https://www.bidspotter.co.uk/en-gb,182,9465,2026-02-23
+2026-12-19T21:04:27,8,bigiron,bigiron.py,Pipe,error,0,0,11,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[class='form-control header-search-box search-term wants-enter']""}",https://www.bigiron.com/,76,6251,2026-02-23
+2026-12-19T21:04:18,5,ironplanet,ironPlanet.py,Pipe,zero_suspicious,0,0,41,,,https://www.ironplanet.com/,212,1771,2026-02-23
+2026-12-19T21:05:00,12,hilcoind,hilcoind.py,Steel Sheet,error,0,0,12,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[id='advsKey']""}",https://auction-sales.hilcobid.com/search,3,0,2026-02-23
+2026-12-19T21:05:12,14,comasmontgomery,comasmontgomery.py,Pipe,error,0,0,19,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""xpath"",""selector"":""//*[@id=""search-filter-form""]/section[2]/div/input""}",https://www.comasmontgomery.com/search/lots/all-sales/ending-soon/all-categories/all-locations,2,526,2026-02-23
+2026-12-19T21:04:39,9,proxybid,proxyBid.py,Pipe,error,0,0,87,TimeoutException,Message: ,https://www.proxibid.com/asp/SearchAdvanced_i.asp?searchTerm=Pipe,402,0,2025-04-20
+2026-12-19T21:05:30,23,1ststrike,Firststrike.py,Plate,ok,3,0,46,,,https://www.1ststrike.com/,5,287,2026-02-23
+2026-12-19T21:06:05,24,aucto,aucto.py,Steel Sheet,error,0,0,30,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""[id=""rc_select_2""]""}",https://www.aucto.com/events,19,0,2026-02-23
+2026-12-19T21:06:35,29,auctionsinternational,auctionsinternational.py,Injection,error,0,0,29,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[id='search-string']""}",https://www.auctionsinternational.com/,2,979,2026-02-23
+2026-12-19T21:06:16,27,equipnet,equipnet.py,Channel,error,0,0,80,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""xpath"",""selector"":""//*[@id=""narrow-auctions""]/div/form/div/input[2]""}",https://www.equipnet.com/auctions/,98,205,2026-02-23
+2026-12-19T21:07:36,36,auctionbypearce,auctionbypearce.py,Metal Sheet,error,0,0,22,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""xpath"",""selector"":""//*[@id=""search-filter-form""]/section[2]/div/input""}",https://www.auctionbypearce.com/search/auctions/all-sales/ending-soon/all-categories/all-locations,3,394,2026-02-24
+2026-12-19T21:07:04,31,industrial-auctions,industrialauctions.py,Pipe,error,0,0,67,ElementNotInteractableException,Message: element not interactable,https://www.industrial-auctions.com/,30,621,2026-02-24
+2026-12-19T21:07:58,39,purplewave,purplewave.py,Casing,error,0,0,27,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""button[id='searchSubmit']""}",https://www.purplewave.com/search,36,0,2026-02-24
+2026-12-19T21:08:25,47,btmindustrial,btmIndustrial.py,Casing,error,0,0,1,NameError,name 'chromeDriverPath' is not defined,,3,58,2026-02-24
+2026-12-19T21:08:11,44,lyonauction,lyonauction.py,Pipe,error,0,0,51,ElementClickInterceptedException,"Message: element click intercepted: Element is not clickable at point (1059, 724)",https://www.lyonauction.com/,4,141,2026-02-24
+2026-12-19T21:09:02,57,municibid,municibid.py,Steel Sheet,error,0,0,20,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[id=""FullTextQuery""]""}",https://municibid.com/search,4,50,2026-02-24
+2026-12-19T21:08:26,56,gsaauctions,gsaauctions.py,Steel Sheet,error,0,0,62,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[id=""advanced-auction-search-id""]""}",https://gsaauctions.gov/auctions/home,5,1,2026-02-24
+2026-12-19T21:09:28,62,bidauctionmasters,bidauctionmasters.py,Pipe Fittings,zero_suspicious,0,0,35,,,https://www.auctionmasters.com/,44,1066,2026-08-20
+2026-12-19T21:09:22,60,renebates,renebates.py,Pipe,zero_suspicious,0,0,43,,,https://www.renebates.com/,6,50,2026-02-24
+2026-12-19T21:10:05,65,orbitbid,orbitBid.py,Pipe,error,0,0,31,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,https://bid.orbitbid.com/auctions,20,0,2026-02-24
+2026-12-19T21:10:02,63,biddergy,biddergy.py,Plate,error,0,0,53,KeyError,0,https://www.biddergy.com/Browse?CategoryID=9&FullTextQuery=Plate&lf_lotnumber=&page=1,14,256,2026-02-24
+2026-12-19T21:11:08,71,grafeauction,grafeauction.py,Tube,error,0,0,18,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""a[class='main-menu__link main-menu__link--search']""}",https://www.grafeauction.com/,31,0,2026-02-24
+2026-12-19T21:11:08,66,bid-smccompany,smccompany.py,Metal Sheet,zero_suspicious,0,0,47,,,https://bid.smccompany.com/Public/,44,788,2026-02-24
+2026-12-19T21:11:27,80,imdauctions,imdauctions.py,Metal Sheet,error,0,0,33,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""xpath"",""selector"":""//input[@name='keywords']""}",https://imdauctions.com/,2,0,2026-02-24
+2026-12-19T21:12:00,85,jjkane,jjkane.py,Plate,error,0,0,18,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""[id=""desktop-search""]""}",https://www.jjkane.com/,27,181,2026-02-24
+2026-12-19T21:12:19,87,kBid,kBid.py,Plate,zero_suspicious,0,0,20,,,https://www.k-bid.com/auction/search?search_phrase=Plate,144,0,2026-02-24
+2026-12-19T21:12:39,88,bidadoo,bidAdoo.py,Coil,error,0,0,31,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""xpath"",""selector"":""//form[@class='kd89-form head1__form clearfix head1__form-desktop search-form']/input""}",https://www.bidadoo.com/auctions,1,0,2026-02-24
+2026-12-19T21:11:55,83,inventorymmrd,inventorymaterialmg.py,Plate,error,0,0,108,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[id='search-string']""}",https://inventory.materialmg.com/items/page/1,6,23,2026-02-24
+2026-12-19T21:13:43,100,auctionresource,auctionresource.py,Pipe,ok,125,37,69,,,https://auctionresource.com/,51,334,2026-02-24
+2026-12-19T21:14:52,103,odessaCraigslist,odessaCraigslist.py,Pipe,zero_suspicious,0,0,27,,,https://odessa.craigslist.org/d/for-sale/search/sss,25,0,2026-02-24
+2026-12-19T21:15:19,107,auctionguy,auctionGuy.py,Coils,error,0,0,39,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[name='submit']""}",https://www.auctionguy.com/,3,222,2026-02-24
+2026-12-19T21:15:57,133,obenaufauctionsonline,obenaufauctionsonline.py,Metal Sheet,error,0,0,39,KeyError,0,https://bid.obenaufauctionsonline.com/Public/GlobalSearch?currentFilter=ITUHdU2DoqWvw89vAOs0Dw%3d%3d,90,1686,2026-02-24
+2026-12-19T21:16:37,1133,equipbid,equipbid.py,Tube,error,0,0,14,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""xpath"",""selector"":""//*[@class='lot-list']/div[2]/div[1]""}",https://www.equip-bid.com/auction/search?search_phrase=Tube,95,0,2026-02-24
+2026-12-19T21:13:10,96,liveauctionworld,liveAuctionWorld.py,Plate,timeout,0,0,240,,,,43,6287,2026-02-24
+2026-12-19T21:16:51,1134,allsurplus,allsurplus.py,Large Lot,timeout,0,0,241,,,,55,2192,2026-01-31
+2026-12-19T21:21:03,1136,mclemoreauction,mclemoreauction.py,Beams,error,0,0,17,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""[id=""search-string""]""}",https://www.mclemoreauction.com/,8,0,2026-01-31
+2026-12-19T21:21:03,1135,sheridanauctionservice,sheridanauctionservice.py,Pipe,error,0,0,19,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""xpath"",""selector"":""//*[@id=""search-filter-form""]/section[2]/div/input""}",https://www.sheridanauctionservice.com/search/lots/all-sales/ending-soon/all-categories/all-locations,9,0,2026-01-31
+2026-12-19T21:21:21,1139,wirebids,wireBids.py,Paper,zero_suspicious,0,0,41,,,https://www.wirebids.com/marketplace?page=2&per_page=50&search=&type=0&status=2&featured=0&latest=0&sort_by=newest#lots-filter,10,129,2026-01-31
+2026-12-19T21:22:01,1141,bismanonline,bismanonline.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:21:22,1140,aepsurplus,aepSurplus.py,Beams,zero,0,0,61,,,https://www.aepsurplus.com/,0,0,2026-01-31
+2026-12-19T21:22:01,1142,yellowtagauctions,yellowtagauctions.py,Metal Sheet,error,0,0,31,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,https://www.yellowtagauctions.com/auctions,224,2,2026-02-01
+2026-12-19T21:22:33,1144,publicsurplus,publicSurplus.py,Coil,error,0,0,30,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,https://www.publicsurplus.com/sms/browse/search,6,186,2026-02-01
+2026-12-19T21:22:23,1143,westauction,westauction.py,Plate,error,0,0,46,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""[id=""search-string""]""}",https://www.westauction.com/,68,0,2026-02-01
+2026-12-19T21:23:09,2146,houseauctioncompany,houseauctioncompany.py,Plate,error,0,0,19,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[id='navbar-desktop-search-input']""}",https://www.houseauctioncompany.com/search/lots/all-sales/ending-soon/all-categories/all-locations,13,0,2026-02-01
+2026-12-19T21:23:28,2147,mdavisgroup,mdavisgroup.py,Piping,zero_suspicious,0,0,25,,,https://bid.mdavisgroup.com/lots?term=,6,0,2026-02-01
+2026-12-19T21:23:02,2145,hansenauctiongroup,hansenauctiongroup.py,Pipe,error,0,0,61,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[name='keywords']""}",https://www.hansenauctiongroup.com/auctions/search,144,742,2026-02-01
+2026-12-19T21:23:53,2148,premiermachineryauctions.,premiermachineryauctions.py,Metal Sheet,error,0,0,29,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,https://www.premiermachineryauctions.net/,32,0,2026-02-01
+2026-12-19T21:24:03,2150,teamauctions,teamauctions.py,Pipe,error,0,0,34,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""button[id='btnRun']""}",https://www.teamauctions.com/,26,0,2026-02-01
+2026-12-19T21:24:37,2152,auctionspear,auctionspear.py,Metal Sheet,zero_suspicious,0,0,16,,,https://www.auctionspear.com/auction/search?search_phrase=Metal+Sheet,23,0,2026-02-01
+2026-12-19T21:24:22,2151,weaverauctions,weaverauctions.py,Pipe,error,0,0,44,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[class='submit_on_enter1']""}",https://weaverauctions.com/allseach_item.php?querystr=,8,200,2026-02-01
+2026-12-19T21:24:53,2153,bpiauctions,bpiauctions.py,Steel Sheet,error,0,0,33,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[id='searchFilter']""}",https://www.bpiauctions.com/auctions/#!/search?query=,85,0,2026-01-27
+2026-12-19T21:25:06,2154,collarcityauctionsonline,collarcityauctionsonline.py,Tube,error,0,0,45,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""[id=""button3""]""}",https://www.collarcityauctionsonline.com/,5,0,2026-01-27
+2026-12-19T21:25:26,2156,cyberauctions,cyberauctions.py,Paper,error,0,0,25,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""a[class='pl-lr main-header-search-icon']""}",https://cyberauctions.com/,18,99,2026-01-27
+2026-12-19T21:25:50,2157,hostetterauctioneers,hostetterauctioneers.py,Pipe,error,0,0,21,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[id='navbar-desktop-search-input']""}",https://www.hostetterauctioneers.com/search/lots/all-sales/ending-soon/all-categories/all-locations,4,98,2026-01-27
+2026-12-19T21:25:51,2158,ironhorseauction,ironhorseauction.py,Coil,error,0,0,28,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""xpath"",""selector"":""//*[@id='search-filter-form']/section[2]/div/input""}",https://www.ironhorseauction.com/search/lots/all-sales/ending-soon/all-categories/all-locations,3,2,2026-01-27
+2026-12-19T21:26:12,2159,jeffmartinauctioneers,jeffmartinauctioneers.py,Beams,error,0,0,29,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,https://www.jeffmartinauctioneers.com/all-auction-lots,0,504,2026-01-27
+2026-12-19T21:26:19,2160,rollerauction,rollerauction.py,Injection,error,0,0,22,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[class='searchInput']""}",https://www.rollerauction.com/auctions,1,0,2026-01-27
+2026-12-19T21:26:41,2162,theauctionteam,theauctionteam.py,Casing,error,0,0,22,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""xpath"",""selector"":""//*[@id=""search-filter-form""]/section[2]/div/input""}",https://www.theauctionteam.com/search/lots/all-sales/ending-soon/all-categories/all-locations,7,54,2026-01-28
+2026-12-19T21:26:40,2161,surplex,surplex.py,Plate,error,0,0,23,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""xpath"",""selector"":""//button[contains(text(),'Accept and continue')]""}",https://www.surplex.com/en/,102,0,2026-01-27
+2026-12-19T21:27:03,2164,whauctions,whauctions.py,Steel Sheet,error,0,0,23,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""[name=""query""]""}",https://www.whauctions.com/#!/search,84,0,2026-01-28
+2026-12-19T21:27:03,2163,twinportsbid,twinportsbid.py,Metal Sheet,error,0,0,47,NameError,name 'uniqueLotNo' is not defined,https://bid.twinportsbid.com/Public,34,325,2026-01-28
+2026-12-19T21:27:57,2166,bidderone,bidderone.py,Plate,error,0,0,27,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""[id=""navbar-desktop-search-input""]""}",https://www.bidderone.com/search/lots/all-sales/ending-soon/all-categories/all-locations,4,11,2025-12-21
+2026-12-19T21:27:57,2165,wisconsinsurplus,wisconsinsurplus.py,Metal Sheet,error,0,0,72,KeyError,0,https://bid.wisconsinsurplus.com/Public/,94,648,2025-12-22
+2026-12-19T21:28:24,2168,bidbarga,bidbarga.py,Tube,zero_suspicious,0,0,51,,,https://www.barga.ca/open-items,1,4,2025-12-16
+2026-12-19T21:29:09,2169,alexanderauctions,alexanderauctions.py,Metal Sheet,error,0,0,20,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[id='navbar-desktop-search-input']""}",https://www.alexanderauctions.com/search/lots/all-sales/ending-soon/all-categories/all-locations?terms=,3,0,2025-12-30
+2026-12-19T21:29:14,2170,auctionbyobrien,auctionbyobrien.py,Steel Sheet,zero_suspicious,0,0,30,,,https://online.auctionsbyobrien.com/,3,15,2025-12-30
+2026-12-19T21:29:29,2171,bid2buy,bid2buy.py,Beams,ok,17,0,61,,,https://www.bid-2-buy.com/,2,525,2025-12-31
+2026-12-19T21:29:45,2172,bidbrown,bidbrown.py,Pipe,error,0,0,79,KeyError,0,https://bid.brown-co.com/auctions,3,59,2025-12-16
+2026-12-19T21:31:04,2174,kaufmanauctionswv,kaufmanauctionswv.py,Plate,error,0,0,20,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[aria-label='Search keyword']""}",https://www.kaufmanauctionswv.com/search/lots/all-sales/ending-soon/all-categories/all-locations,6,0,2025-12-17
+2026-12-19T21:30:30,2173,eddisons,eddisons.py,Plate,ok,2,0,70,,,https://auctions.eddisons.com/auctions/,26,69,2025-12-17
+2026-12-19T21:31:40,2176,obermanauction,obermanauction.py,Steel Sheet,error,0,0,7,WebDriverException,Message: unknown error: net::ERR_NAME_NOT_RESOLVED,https://bid.obermanauction.net/Public,37,0,2025-12-17
+2026-12-19T21:31:24,2175,mcbid,mcbid.py,Beams,error,0,0,29,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,https://www.mc-bid.com/auctions,0,0,2025-12-17
+2026-12-19T21:31:53,2178,yarbro,yarbro.py,Pipe,error,0,0,45,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[id='txtSearch']""}",https://bid.yarbro.com/search#,3,8,2025-12-20
+2026-12-19T21:32:38,2179,centurionservice,centurionservice.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:32:38,2180,ncmauctions,ncmauctions.py,Injection,error,0,0,48,KeyError,0,https://bidonline.ncmauctions.co.uk/auctions,4,127,2025-12-17
+2026-12-19T21:31:47,2177,taylorandmartin,taylorandmartin.py,Pipe,error,0,0,100,ElementClickInterceptedException,"Message: element click intercepted: Element <button type=""submit"" class=""btn btn-search"">...</button> is not clickable at point (854, 149). Other element would receive the click: <div class=""text-center"">...</div>",https://www.taylorandmartin.com/,2,0,2025-12-17
+2026-12-19T21:33:28,2182,fowlerauction,fowlerauction.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2183,heavysalvage,heavysalvage.py,,no_keyword,,,0,,,,0,3,
+2026-12-19T21:33:28,2184,uselevel,uselevel.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2185,platinummachines,platinummachines.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2186,raargroupusa,raargroupusa.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2187,chrishillsethenterprises,chrishillsethenterprises.py,,no_keyword,,,0,,,,0,9,
+2026-12-19T21:33:28,2189,theequipmenthub,theequipmenthub.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2190,shopbizmart,shopbizmart.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2191,oilfieldtrader,oilfieldtrader.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2192,nebraskaprepequipment,nebraskaprepequipment.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2193,bidonequipment,bidonequipment.py,,no_keyword,,,0,,,,0,910,
+2026-12-19T21:33:28,2195,truenorthhdd,truenorthhdd.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2196,greenandsons,greenandsons.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2197,gapliquidators,gapliquidators.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2198,tradewestsales,tradewestsales.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2199,unitedfoodandbeverage,unitedfoodandbeverage.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2201,machinetools,machinetools.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2203,machinio,machinio.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2204,surplusrecord,surplusrecord.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2205,labx,labx.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:28,2207,drillingequipmentresources,drillingequipmentresources.py,,no_keyword,,,0,,,,0,0,
+2026-12-19T21:33:26,2181,greatlakesauction,greatlakesauction.py,Plate,error,0,0,27,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""input[id='navbar-desktop-search-input']""}",https://www.greatlakesauction.net/search/lots/all-sales/ending-soon/all-categories/all-locations,1,0,2025-12-17
+2026-12-19T21:34:20,65,orbitbid,orbitBid.py,Pipe,error,0,0,29,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,https://bid.orbitbid.com/auctions,20,0,2026-02-24
+2026-12-19T21:34:20,1142,yellowtagauctions,yellowtagauctions.py,Metal Sheet,error,0,0,30,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,https://www.yellowtagauctions.com/auctions,224,2,2026-02-01
+2026-12-19T21:34:48,1144,publicsurplus,publicSurplus.py,Coil,error,0,0,30,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,https://www.publicsurplus.com/sms/browse/search,6,186,2026-02-01
+2026-12-19T21:34:49,2148,premiermachineryauctions.,premiermachineryauctions.py,Metal Sheet,error,0,0,29,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,https://www.premiermachineryauctions.net/,32,0,2026-02-01
+2026-12-19T21:35:18,2175,mcbid,mcbid.py,Beams,error,0,0,29,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,https://www.mc-bid.com/auctions,0,0,2025-12-17
+2026-12-19T21:35:18,2159,jeffmartinauctioneers,jeffmartinauctioneers.py,Beams,error,0,0,31,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,https://www.jeffmartinauctioneers.com/all-auction-lots,0,504,2026-01-27
+2026-12-19T21:34:20,96,liveauctionworld,liveAuctionWorld.py,Plate,error,0,0,432,KeyError,0,https://www.liveauctionworld.com,43,6287,2026-02-24
+2026-12-19T21:34:20,1134,allsurplus,allsurplus.py,Large Lot,timeout,0,0,560,,,,55,2192,2026-01-31
