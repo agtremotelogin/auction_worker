@@ -1,13 +1,14 @@
-"""Scraper health check for the keyword pipeline, in resumable time-boxed chunks.
+"""Scraper health check for the keyword or All Data pipeline, in resumable time-boxed chunks.
 
-Runs each site's scraper with one test keyword and records whether it works.
+Runs each site's scraper (keyword: with one test keyword) and records whether it works.
 Nothing is sent to the Master API or the database: results go to a CSV file only.
 
-1. On the master:  python health_export.py            (writes health_check/keyword_sites.json)
-2. On the worker:  python health_check.py              (runs ~10 minutes, then stops)
+1. On the master:  python health_export.py [--pipeline alldata]   (writes health_check/<pipeline>_sites.json)
+2. On the worker:  python health_check.py [--pipeline alldata]    (runs ~10 minutes, then stops)
    Run it again to continue with the next sites. Already-checked sites are skipped.
 
 Options:
+  --pipeline keyword    keyword (default) or alldata
   --minutes 10          time budget for this chunk (no new site starts after the budget
                         minus --site-timeout, so a chunk ends within about --minutes)
   --parallel 2          Chromes at the same time
@@ -18,11 +19,14 @@ Options:
   --summary             print the summary of all results so far and exit
 
 Statuses:
-  ok              scraper returned rows
+  ok              rows left after the keyword filters (data would be saved)
+  filtered_out    the site returned rows, but the filterKeywords rules removed all of them
   zero_suspicious 0 rows, but this keyword returned rows in past runs (script may be broken silently)
   zero            0 rows and no past results for this keyword
   error           scraper raised an error (see error_type / error)
-  timeout         stopped after --site-timeout seconds
+  timeout_working stopped after --site-timeout seconds, but the script was finding lots
+                  (lots_seen > 0: probably works, just slow; the URL check treats every lot as new)
+  timeout         stopped after --site-timeout seconds without finding any lot
   no_keyword      site has no keyword linked in KeyWords (the pipeline never scrapes it)
 """
 
@@ -43,18 +47,19 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_SITES = ROOT.parent / "auction-master" / "health_check" / "keyword_sites.json"
-DEFAULT_RESULTS = ROOT / "health_check" / "keyword_results.csv"
+SITES_DIR = ROOT.parent / "auction-master" / "health_check"
+RESULTS_DIR = ROOT / "health_check"
 RESULT_MARK = "HEALTH_RESULT:"
+PROGRESS_MARK = "HEALTH_PROGRESS:"
 FIELDS = [
     "checked_at", "site_id", "site_name", "script_name", "keyword", "status",
     "raw_count", "filtered_count", "seconds", "error_type", "error", "last_url",
-    "hist_keyword_rows", "hist_site_rows", "hist_last_run",
+    "hist_keyword_rows", "hist_site_rows", "hist_last_run", "lots_seen",
 ]
 
 
 # --------------------------------------------------------------------------- child: one site
-def run_one(site: dict, filter_rules: dict) -> dict:
+def run_one(site: dict, filter_rules: dict, pipeline: str) -> dict:
     """Run one scraper in this process (called in a child process) and return the result."""
     import traceback
 
@@ -67,12 +72,17 @@ def run_one(site: dict, filter_rules: dict) -> dict:
 
         def __init__(self) -> None:
             self.rows = 0
+            self.lots_seen = 0
 
         def send_batch(self, req):  # noqa: ANN001
             self.rows += len(req.lots)
             return IngestBatchResponse(req.run_id, req.batch_seq, len(req.lots), len(req.lots))
 
         def check_url_exists(self, url: str) -> bool:  # noqa: ARG002
+            # Called once per lot by legacy `uniqueLotNo`: report progress so a timed-out
+            # site still shows whether it was finding lots.
+            self.lots_seen += 1
+            print(f"{PROGRESS_MARK}{self.lots_seen}", flush=True)
             return False
 
         def check_urls_exist(self, urls):  # noqa: ANN001
@@ -87,13 +97,13 @@ def run_one(site: dict, filter_rules: dict) -> dict:
     task = ScrapeUnitTask(
         contract_version=CONTRACT_VERSION,
         run_id=f"health-{site['site_id']}",
-        pipeline="keyword",
+        pipeline=pipeline,
         site_id=site["site_id"],
         site_name=site["site_name"],
         site_category=site.get("site_category"),
-        script_folder="Scripts",
+        script_folder="AllDataScript" if pipeline == "alldata" else "Scripts",
         script_name=site["script_name"],
-        keyword=site["keyword"],
+        keyword=site.get("keyword"),
         filter_rules=rules,
     )
     last_url = {"url": ""}
@@ -103,13 +113,15 @@ def run_one(site: dict, filter_rules: dict) -> dict:
             last_url["url"] = detail[4:]
 
     out = {"raw_count": 0, "filtered_count": 0, "error_type": "", "error": "", "last_url": ""}
+    ingest = DryRunIngest()
     try:
-        stats = execute_scrape_unit_with_adapter(task, settings, DryRunIngest(), heartbeat_fn=heartbeat)
+        stats = execute_scrape_unit_with_adapter(task, settings, ingest, heartbeat_fn=heartbeat)
         out.update(raw_count=stats.raw_count, filtered_count=stats.filtered_count)
     except Exception as exc:  # noqa: BLE001 - record any scraper failure
         out.update(error_type=type(exc).__name__, error=str(exc).splitlines()[0][:300] if str(exc) else "")
         traceback.print_exc()
     out["last_url"] = last_url["url"]
+    out["lots_seen"] = ingest.lots_seen
     return out
 
 
@@ -125,9 +137,10 @@ def _kill_tree(proc: subprocess.Popen) -> None:
             pass
 
 
-def _check_site(site: dict, sites_file: Path, timeout: int) -> dict:
+def _check_site(site: dict, sites_file: Path, timeout: int, pipeline: str) -> dict:
     payload = base64.b64encode(json.dumps(site).encode()).decode()
-    cmd = [sys.executable, str(Path(__file__).resolve()), "--run-one", payload, "--sites", str(sites_file)]
+    cmd = [sys.executable, str(Path(__file__).resolve()), "--run-one", payload, "--sites", str(sites_file),
+           "--pipeline", pipeline]
     started = time.monotonic()
     kwargs = {"start_new_session": True} if os.name != "nt" else {}
     proc = subprocess.Popen(
@@ -143,7 +156,10 @@ def _check_site(site: dict, sites_file: Path, timeout: int) -> dict:
         timed_out = True
     seconds = round(time.monotonic() - started)
 
-    result = {"raw_count": 0, "filtered_count": 0, "error_type": "", "error": "", "last_url": ""}
+    result = {"raw_count": 0, "filtered_count": 0, "error_type": "", "error": "", "last_url": "", "lots_seen": 0}
+    progress = [ln for ln in (output or "").splitlines() if ln.startswith(PROGRESS_MARK)]
+    if progress:
+        result["lots_seen"] = int(progress[-1][len(PROGRESS_MARK):])
     for line in reversed((output or "").splitlines()):
         if line.startswith(RESULT_MARK):
             result.update(json.loads(line[len(RESULT_MARK):]))
@@ -154,11 +170,13 @@ def _check_site(site: dict, sites_file: Path, timeout: int) -> dict:
             result.update(error_type="ChildCrashed", error=tail[0][:300])
 
     if timed_out:
-        status = "timeout"
+        status = "timeout_working" if result["lots_seen"] > 0 else "timeout"
     elif result["error_type"]:
         status = "error"
-    elif result["raw_count"] > 0 or result["filtered_count"] > 0:
+    elif result["filtered_count"] > 0:
         status = "ok"
+    elif result["raw_count"] > 0:
+        status = "filtered_out"
     elif site.get("hist_keyword_rows", 0) > 0 or site.get("hist_keyword_raw", 0) > 0:
         status = "zero_suspicious"
     else:
@@ -176,23 +194,31 @@ def _load_results(path: Path) -> dict[int, dict]:
 def _append_result(path: Path, row: dict, lock: threading.Lock) -> None:
     with lock:
         new_file = not path.is_file()
+        fields = FIELDS
+        if not new_file:  # keep the existing file's columns (older files lack newer columns)
+            with path.open(encoding="utf-8", newline="") as f:
+                fields = next(csv.reader(f), FIELDS) or FIELDS
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
+            w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
             if new_file:
                 w.writeheader()
             w.writerow(row)
 
 
 def _print_summary(results: dict[int, dict], total: int) -> None:
+    for r in results.values():  # results saved before "filtered_out" existed
+        if r["status"] == "ok" and str(r.get("filtered_count")) == "0":
+            r["status"] = "filtered_out"
     counts: dict[str, int] = {}
     for r in results.values():
         counts[r["status"]] = counts.get(r["status"], 0) + 1
     print(f"\n=== Checked {len(results)} of {total} sites ===")
-    for status in ("ok", "zero_suspicious", "zero", "error", "timeout", "no_keyword"):
+    for status in ("ok", "filtered_out", "timeout_working", "zero_suspicious", "zero", "error", "timeout",
+                   "no_keyword"):
         if counts.get(status):
             print(f"  {status:16} {counts[status]}")
-    bad = [r for r in results.values() if r["status"] in ("error", "timeout", "zero_suspicious")]
+    bad = [r for r in results.values() if r["status"] in ("error", "timeout", "zero_suspicious", "filtered_out")]
     if bad:
         print("\nNeeds attention (most past data first):")
         for r in sorted(bad, key=lambda r: -int(r.get("hist_site_rows") or 0)):
@@ -201,9 +227,10 @@ def _print_summary(results: dict[int, dict], total: int) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Keyword scraper health check (dry run, chunked).")
-    parser.add_argument("--sites", type=Path, default=DEFAULT_SITES)
-    parser.add_argument("--results", type=Path, default=DEFAULT_RESULTS)
+    parser = argparse.ArgumentParser(description="Scraper health check (dry run, chunked).")
+    parser.add_argument("--pipeline", choices=("keyword", "alldata"), default="keyword")
+    parser.add_argument("--sites", type=Path, default=None)
+    parser.add_argument("--results", type=Path, default=None)
     parser.add_argument("--minutes", type=float, default=10)
     parser.add_argument("--parallel", type=int, default=2)
     parser.add_argument("--site-timeout", type=int, default=240)
@@ -213,12 +240,14 @@ def main() -> None:
     parser.add_argument("--summary", action="store_true")
     parser.add_argument("--run-one", type=str, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    args.sites = args.sites or SITES_DIR / f"{args.pipeline}_sites.json"
+    args.results = args.results or RESULTS_DIR / f"{args.pipeline}_results.csv"
 
     data = json.loads(args.sites.read_text(encoding="utf-8"))
 
     if args.run_one:  # child process
         site = json.loads(base64.b64decode(args.run_one))
-        print(RESULT_MARK + json.dumps(run_one(site, data["filter_rules"])), flush=True)
+        print(RESULT_MARK + json.dumps(run_one(site, data["filter_rules"], args.pipeline)), flush=True)
         return
 
     sites = data["sites"]
@@ -254,16 +283,16 @@ def main() -> None:
             "hist_last_run": site.get("hist_last_run") or "",
         }
         keyword = site.get("keyword") or args.fallback_keyword
-        if not keyword:
+        if args.pipeline == "keyword" and not keyword:
             row = {**base, "keyword": "", "status": "no_keyword", "seconds": 0}
         else:
-            print(f"  start  {site['site_id']:>5} {site['site_name']} ({keyword})", flush=True)
-            res = _check_site({**site, "keyword": keyword}, args.sites, args.site_timeout)
-            row = {**base, "keyword": keyword, **res}
+            print(f"  start  {site['site_id']:>5} {site['site_name']} ({keyword or 'all data'})", flush=True)
+            res = _check_site({**site, "keyword": keyword}, args.sites, args.site_timeout, args.pipeline)
+            row = {**base, "keyword": keyword or "", **res}
         _append_result(args.results, row, lock)
         results[site["site_id"]] = {k: str(v) for k, v in row.items()}
         print(f"  {row['status']:16}{site['site_id']:>5} {site['site_name']:24} raw={row.get('raw_count', '')} "
-              f"{row.get('seconds', 0)}s {row.get('error_type', '')}", flush=True)
+              f"lots_seen={row.get('lots_seen', '')} {row.get('seconds', 0)}s {row.get('error_type', '')}", flush=True)
 
     with ThreadPoolExecutor(max_workers=max(1, args.parallel)) as pool:
         list(pool.map(worker, todo))
@@ -271,7 +300,8 @@ def main() -> None:
     left = sum(1 for s in sites if s["site_id"] not in results)
     _print_summary(results, len(sites))
     print(f"\nThis chunk took {round((time.monotonic() - start) / 60, 1)} min. "
-          + (f"{left} sites left: run `python health_check.py` again." if left else "All sites checked."))
+          + (f"{left} sites left: run `python health_check.py --pipeline {args.pipeline}` again."
+             if left else "All sites checked."))
 
 
 if __name__ == "__main__":
