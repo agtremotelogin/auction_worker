@@ -11,6 +11,10 @@ from typing import Literal
 CONTRACT_VERSION = "1.0"
 
 PipelineKind = Literal["keyword", "alldata", "cloud"]
+
+# Scrape parallelism defaults (override with MAX_PARALLEL_SITES / KEYWORDS_PER_SITE).
+DEFAULT_MAX_PARALLEL_SITES = 10
+DEFAULT_KEYWORDS_PER_SITE = 1
 ScriptFolder = Literal["Scripts", "AllDataScript"]
 
 # Temporal Task Queues (Master <-> Worker strict 1-to-1 per pipeline)
@@ -207,3 +211,7 @@ class PipelineTriggerInput:
     site_ids: list[int] | None = None
     keywords: list[str] | None = None
     cursor_index: int = 0
+    # Set from the master .env when triggered and carried through continue-as-new, so a
+    # running workflow never changes its limits halfway (Temporal replays must match).
+    max_parallel_sites: int = DEFAULT_MAX_PARALLEL_SITES
+    keywords_per_site: int = DEFAULT_KEYWORDS_PER_SITE
