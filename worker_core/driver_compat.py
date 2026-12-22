@@ -157,6 +157,7 @@ def install_selenium_compat(
         options.add_argument("--disable-gpu")
         if headless:
             options.add_argument("--headless=new")
+            options.add_argument("--window-size=1920,1080")  # headless default is 800x600: menus/buttons hide
         if chrome_binary_path and Path(chrome_binary_path).exists():
             options.binary_location = chrome_binary_path
 

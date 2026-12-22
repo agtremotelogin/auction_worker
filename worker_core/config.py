@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,9 +14,10 @@ class WorkerSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     # Temporal Cloud connection
+    # Secrets are SecretStr: printing the settings (logs, errors) shows ********** instead.
     temporal_address: str = "localhost:7233"
     temporal_namespace: str = "default"
-    temporal_api_key: str | None = None
+    temporal_api_key: SecretStr | None = None
     temporal_tls_enabled: bool = True
     temporal_tls_cert_path: str | None = None
     temporal_tls_key_path: str | None = None
@@ -24,7 +25,7 @@ class WorkerSettings(BaseSettings):
     # Master FastAPI Data-Plane URL (NO direct DB access)
     master_api_url: str = "http://localhost:8000"
     # TODO: Send Bearer token when Master API auth is enabled
-    master_api_token: str | None = None
+    master_api_token: SecretStr | None = None
 
     # Concurrency & Universal BatchFlusher thresholds (500 rows OR 5 minutes OR End of Task)
     worker_max_concurrent_activities: int = 2

@@ -28,6 +28,6 @@ async def connect_temporal_client(settings: WorkerSettings) -> Client:
     return await Client.connect(
         settings.temporal_address,
         namespace=settings.temporal_namespace,
-        api_key=settings.temporal_api_key or None,
+        api_key=settings.temporal_api_key.get_secret_value() if settings.temporal_api_key else None,
         tls=tls_cfg,
     )

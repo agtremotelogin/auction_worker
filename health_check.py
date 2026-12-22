@@ -15,8 +15,12 @@ Options:
   --site-timeout 240    seconds before one site is stopped and marked "timeout"
   --only 1,3,5          check only these site IDs (also re-checks them)
   --retry               re-check sites whose last result was not "ok"
+  --recheck-all         re-check every site (fresh status for all)
   --fallback-keyword X  test sites with no linked keyword using X (default: skip them)
   --summary             print the summary of all results so far and exit
+
+Files: health_check/<pipeline>_results.csv keeps every check (history);
+       health_check/<pipeline>_latest.csv has one row per site (latest check) with a works_now column.
 
 Statuses:
   ok              rows left after the keyword filters (data would be saved)
@@ -199,7 +203,15 @@ def _append_result(path: Path, row: dict, lock: threading.Lock) -> None:
             with path.open(encoding="utf-8", newline="") as f:
                 fields = next(csv.reader(f), FIELDS) or FIELDS
         path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8", newline="") as f:
+        try:
+            f = path.open("a", encoding="utf-8", newline="")
+        except PermissionError:  # file open in Excel etc.: don't crash, save beside it
+            path = path.with_name(path.stem + "_locked_fallback.csv")
+            new_file = not path.is_file()
+            fields = FIELDS
+            print(f"  WARNING: results file is locked; saving to {path}", flush=True)
+            f = path.open("a", encoding="utf-8", newline="")
+        with f:
             w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
             if new_file:
                 w.writeheader()
@@ -226,6 +238,42 @@ def _print_summary(results: dict[int, dict], total: int) -> None:
                   f"past_rows={r.get('hist_site_rows')}  {r.get('error_type','')}: {r.get('error','')[:90]}")
 
 
+WORKS_NOW = {  # status -> simple answer for <pipeline>_latest.csv
+    "ok": "yes", "filtered_out": "yes", "timeout_working": "probably (slow)",
+    "zero": "unknown (0 rows)", "zero_suspicious": "no", "error": "no", "timeout": "no",
+    "no_keyword": "not scraped (no keyword)",
+}
+LATEST_FIELDS = [
+    "works_now", "site_id", "site_name", "status", "raw_count", "filtered_count", "lots_seen",
+    "error_type", "error", "keyword", "script_name", "hist_site_rows", "hist_last_run", "checked_at",
+]
+
+
+def _write_latest(results_path: Path, results: dict[int, dict], sites: list[dict]) -> None:
+    """One row per site (latest check), best first, so it is easy to see which sites work now."""
+    order = list(WORKS_NOW.values())
+    names = {s["site_id"]: s for s in sites}
+    rows = []
+    for sid in names:
+        r = results.get(sid)
+        if r is None:
+            rows.append({"works_now": "not checked yet", "site_id": sid, "site_name": names[sid]["site_name"],
+                         "script_name": names[sid]["script_name"]})
+            continue
+        rows.append({**r, "works_now": WORKS_NOW.get(r["status"], r["status"]), "error": (r.get("error") or "")[:200]})
+    rows.sort(key=lambda r: (order.index(r["works_now"]) if r["works_now"] in order else len(order),
+                             -int(r.get("hist_site_rows") or 0)))
+    path = results_path.with_name(results_path.stem.replace("_results", "") + "_latest.csv")
+    try:
+        with path.open("w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=LATEST_FIELDS, extrasaction="ignore")
+            w.writeheader()
+            w.writerows(rows)
+        print(f"\nOne row per site: {path}")
+    except PermissionError:
+        print(f"\nWARNING: {path} is open in another app; close it and run with --summary to rewrite it.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Scraper health check (dry run, chunked).")
     parser.add_argument("--pipeline", choices=("keyword", "alldata"), default="keyword")
@@ -236,6 +284,7 @@ def main() -> None:
     parser.add_argument("--site-timeout", type=int, default=240)
     parser.add_argument("--only", type=str, default=None)
     parser.add_argument("--retry", action="store_true")
+    parser.add_argument("--recheck-all", action="store_true")
     parser.add_argument("--fallback-keyword", type=str, default=None)
     parser.add_argument("--summary", action="store_true")
     parser.add_argument("--run-one", type=str, default=None, help=argparse.SUPPRESS)
@@ -254,6 +303,7 @@ def main() -> None:
     results = _load_results(args.results)
     if args.summary:
         _print_summary(results, len(sites))
+        _write_latest(args.results, results, sites)
         return
 
     only = {int(x) for x in args.only.split(",")} if args.only else None
@@ -264,7 +314,7 @@ def main() -> None:
                 todo.append(s)
             continue
         prev = results.get(s["site_id"])
-        if prev is None or (args.retry and prev["status"] != "ok"):
+        if prev is None or args.recheck_all or (args.retry and prev["status"] != "ok"):
             todo.append(s)
 
     lock = threading.Lock()
@@ -299,6 +349,7 @@ def main() -> None:
 
     left = sum(1 for s in sites if s["site_id"] not in results)
     _print_summary(results, len(sites))
+    _write_latest(args.results, results, sites)
     print(f"\nThis chunk took {round((time.monotonic() - start) / 60, 1)} min. "
           + (f"{left} sites left: run `python health_check.py --pipeline {args.pipeline}` again."
              if left else "All sites checked."))

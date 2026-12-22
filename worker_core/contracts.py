@@ -215,3 +215,6 @@ class PipelineTriggerInput:
     # running workflow never changes its limits halfway (Temporal replays must match).
     max_parallel_sites: int = DEFAULT_MAX_PARALLEL_SITES
     keywords_per_site: int = DEFAULT_KEYWORDS_PER_SITE
+    # Custom search attributes that exist in the Temporal namespace (checked at trigger time,
+    # e.g. "FailedUnits"): workflows set only these, so a missing one never breaks a run.
+    search_attributes: list[str] | None = None

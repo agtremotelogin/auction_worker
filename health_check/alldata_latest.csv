@@ -1,0 +1,140 @@
+works_now,site_id,site_name,status,raw_count,filtered_count,lots_seen,error_type,error,keyword,script_name,hist_site_rows,hist_last_run,checked_at
+yes,2183,heavysalvage,ok,113,113,113,,,,heavysalvage.py,1546,2026-01-27,2026-12-22T17:50:23
+yes,2177,taylorandmartin,ok,12,12,12,,,,taylorandmartin.py,55,2026-01-27,2026-12-22T17:49:15
+yes,2190,shopbizmart,ok,19,19,19,,,,shopbizmart.py,55,2026-01-23,2026-12-22T17:52:36
+yes,1140,aepsurplus,ok,10,10,10,,,,aepsurplus.py,53,2026-01-31,2026-12-22T17:43:27
+yes,21,apexauctions,ok,46,46,46,,,,apexauctions.py,51,2026-08-20,2026-12-22T17:33:54
+yes,2243,schneiderind,ok,3,3,3,,,,schneiderind.py,0,,2026-12-22T18:12:19
+probably (slow),63,biddergy,timeout_working,0,0,360,,,,biddergy.py,9101,2026-01-31,2026-12-22T17:35:34
+probably (slow),2209,auctionmaster,timeout_working,0,0,164,,,,auctionmasters.py,8694,2026-01-03,2026-12-22T17:58:51
+probably (slow),133,obenaufauctionsonline,timeout_working,0,0,1200,,,,obenaufauctionsonline.py,6554,2026-02-02,2026-12-22T17:39:58
+probably (slow),2208,alaskapremierauctions,timeout_working,0,0,120,,,,alaskapremierauctions.py,6370,2026-01-31,2026-12-22T17:57:02
+probably (slow),2165,wisconsinsurplus,timeout_working,0,0,522,,,,wisconsinsurplus.py,5463,2026-01-27,2026-12-22T17:46:23
+probably (slow),2195,truenorthhdd,timeout_working,0,0,384,,,,truenorthhdd.py,1368,2026-01-31,2026-12-22T17:54:51
+probably (slow),2186,raargroupusa,timeout_working,0,0,320,,,,raargroupusa.py,333,2026-01-23,2026-12-22T17:50:36
+probably (slow),2199,unitedfoodandbeverage,timeout_working,0,0,227,,,,unitedfoodandbeverage.py,256,2026-01-31,2026-12-22T17:55:20
+probably (slow),2222,foodmachinery2000,timeout_working,0,0,157,,,,foodmachinery2000.py,157,2025-12-28,2026-12-22T18:03:32
+probably (slow),2232,loebequipment,timeout_working,0,0,132,,,,loebequipment.py,4,2026-01-09,2026-12-22T18:07:08
+probably (slow),39,purplewave,timeout_working,0,0,982,,,,purplewave.py,0,,2026-12-22T17:34:48
+probably (slow),2187,chrishillsethenterprises,timeout_working,0,0,260,,,,chrishillsethenterprises.py,0,,2026-12-22T17:50:50
+probably (slow),2226,g2000inc,timeout_working,0,0,744,,,,g2000inc.py,0,,2026-12-22T18:04:56
+unknown (0 rows),3,bidSpotterUK,zero,0,0,0,,,,bidspotterUK.py,0,,2026-12-22T17:33:27
+unknown (0 rows),9,proxybid,zero,0,0,0,,,,proxyBid.py,0,,2026-12-22T17:33:29
+unknown (0 rows),13,govdeal,zero,0,0,0,,,,govdeals.py,0,,2026-12-22T17:33:42
+unknown (0 rows),14,comasmontgomery,zero,0,0,0,,,,comasmontgomery.py,0,,2026-12-22T17:33:44
+unknown (0 rows),36,auctionbypearce,zero,0,0,0,,,,auctionbypearce.py,0,,2026-12-22T17:34:42
+unknown (0 rows),57,municibid,zero,0,0,0,,,,municibid.py,0,,2026-12-22T17:35:01
+unknown (0 rows),87,kBid,zero,0,0,0,,,,kbid.py,0,,2026-12-22T17:37:38
+unknown (0 rows),88,bidadoo,zero,0,0,0,,,,bidAdoo.py,0,,2026-12-22T17:37:52
+unknown (0 rows),96,liveauctionworld,zero,0,0,0,,,,liveauctionworld.py,0,,2026-12-22T17:38:49
+unknown (0 rows),103,odessaCraigslist,zero,0,0,0,,,,odessaCraigslist.py,0,,2026-12-22T17:39:34
+unknown (0 rows),1133,equipbid,zero,0,0,0,,,,equipbid.py,0,,2026-12-22T17:41:23
+unknown (0 rows),1135,sheridanauctionservice,zero,0,0,0,,,,sheridanauctionservice.py,0,,2026-12-22T17:41:52
+unknown (0 rows),1137,mcdougallbay,zero,0,0,0,,,,mcdougallbay.py,0,,2026-12-22T17:42:46
+unknown (0 rows),2145,hansenauctiongroup,zero,0,0,0,,,,hansenauctiongroup.py,0,,2026-12-22T17:44:17
+unknown (0 rows),2146,houseauctioncompany,zero,0,0,0,,,,houseauctioncompany.py,0,,2026-12-22T17:44:37
+unknown (0 rows),2150,teamauctions,zero,0,0,0,,,,theauctionteam.py,0,,2026-12-22T17:44:52
+unknown (0 rows),2152,auctionspear,zero,0,0,0,,,,auctionbypearce.py,0,,2026-12-22T17:45:05
+unknown (0 rows),2158,ironhorseauction,zero,0,0,0,,,,ironhorseauction.py,0,,2026-12-22T17:45:49
+unknown (0 rows),2159,jeffmartinauctioneers,zero,0,0,0,,,,kaufmanauctionswv.py,0,,2026-12-22T17:45:49
+unknown (0 rows),2162,theauctionteam,zero,0,0,0,,,,theauctionteam.py,0,,2026-12-22T17:46:10
+unknown (0 rows),2169,alexanderauctions,zero,0,0,0,,,,alexanderauctions.py,0,,2026-12-22T17:48:01
+unknown (0 rows),2174,kaufmanauctionswv,zero,0,0,0,,,,kaufmanauctionswv.py,0,,2026-12-22T17:48:46
+unknown (0 rows),2181,greatlakesauction,zero,0,0,0,,,,greatlakesauction.py,0,,2026-12-22T17:49:55
+unknown (0 rows),2182,fowlerauction,zero,0,0,0,,,,fowlerauction.py,0,,2026-12-22T17:50:15
+unknown (0 rows),2192,nebraskaprepequipment,zero,0,0,0,,,,nebraskaprepequipment.py,0,,2026-12-22T17:54:38
+unknown (0 rows),2210,auctionnation,zero,0,0,0,,,,auctionnation.py,0,,2026-12-22T17:59:20
+unknown (0 rows),2211,aumannvintagepower,zero,0,0,0,,,,aumannvintagepower.py,0,,2026-12-22T17:59:55
+unknown (0 rows),2215,cncexchange,zero,0,0,0,,,,cncexchange.py,0,,2026-12-22T18:01:03
+unknown (0 rows),2216,degreemachinery,zero,0,0,0,,,,degreemachinery.py,0,,2026-12-22T18:01:31
+unknown (0 rows),2223,fordbrothersinc,zero,0,0,0,,,,fordbrothersinc.py,0,,2026-12-22T18:03:59
+unknown (0 rows),2229,ibidder,zero,0,0,0,,,,ibidder.py,0,,2026-12-22T18:05:55
+unknown (0 rows),2230,ironboundauctions,zero,0,0,0,,,,ironboundauctions.py,0,,2026-12-22T18:06:09
+unknown (0 rows),2233,machinerymax,zero,0,0,0,,,,machinerymax.py,0,,2026-12-22T18:07:32
+unknown (0 rows),2236,marknetalliance,zero,0,0,0,,,,marknetalliance.py,0,,2026-12-22T18:11:09
+unknown (0 rows),2237,mazree,zero,0,0,0,,,,mazree.py,0,,2026-12-22T18:11:09
+unknown (0 rows),2242,sammyp,zero,0,0,0,,,,sammyp.py,0,,2026-12-22T18:12:18
+unknown (0 rows),2245,soldtiger,zero,0,0,0,,,,soldtiger.py,0,,2026-12-22T18:12:56
+unknown (0 rows),2247,surplusassetauctions,zero,0,0,0,,,,surplusassetauctions.py,0,,2026-12-22T18:13:15
+unknown (0 rows),2248,taylorauction,zero,0,0,0,,,,taylorauction.py,0,,2026-12-22T18:13:19
+no,8,bigiron,zero_suspicious,0,0,0,,,,bigiron.py,24126,2026-08-20,2026-12-22T17:33:27
+no,23,1ststrike,zero_suspicious,0,0,0,,,,firststrike.py,6399,2026-01-31,2026-12-22T17:34:03
+no,2225,frasercanbid,zero_suspicious,0,0,0,,,,frasercanbid.py,4495,2026-01-31,2026-12-22T18:04:52
+no,2212,bentleysauction,error,0,0,0,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,,bentleysauction.py,3816,2025-12-13,2026-12-22T18:00:22
+no,2147,mdavisgroup,zero_suspicious,0,0,0,,,,mdavisgroup.py,3392,2025-12-27,2026-12-22T17:44:43
+no,94,oilpatchsurplus,error,0,0,0,WebDriverException,Message: unknown error: net::ERR_NAME_NOT_RESOLVED,,oilpatchsurplus.py,2584,2025-12-17,2026-12-22T17:38:29
+no,66,bid-smccompany,zero_suspicious,0,0,0,,,,smccompany.py,2137,2026-01-31,2026-12-22T17:36:07
+no,2178,yarbro,zero_suspicious,0,0,0,,,,yarbro.py,1918,2026-01-27,2026-12-22T17:49:18
+no,1139,wirebids,error,0,0,0,NameError,name 'uniqueLotNo' is not defined,,wireBids.py,1846,2026-01-31,2026-12-22T17:43:19
+no,2220,espeauctions,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""p[class='small mb-1']""}",,espeauctions.py,1250,2025-12-28,2026-12-22T18:03:07
+no,2217,dpaauctions,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""xpath"",""selector"":""//div[@class='search-nav-control']//div[2]//ul/a""}",,dpaauctions.py,1142,2025-12-28,2026-12-22T18:02:06
+no,60,renebates,error,0,0,0,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,,renebates.py,1113,2025-12-20,2026-12-22T17:35:03
+no,2170,auctionbyobrien,zero_suspicious,0,0,0,,,,auctionbyobrien.py,1030,2026-01-21,2026-12-22T17:48:11
+no,2213,brightstarauctions,timeout,0,0,0,,,,brightstarauctions.py,780,2026-01-17,2026-12-22T18:00:52
+no,2168,bidbarga,zero_suspicious,0,0,0,,,,bidbarga.py,275,2026-01-27,2026-12-22T17:47:18
+no,2224,fragodtauctions,error,0,0,0,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,,fragodtauctions.py,255,2026-01-17,2026-12-22T18:04:26
+no,2189,theequipmenthub,zero_suspicious,0,0,0,,,,theequipmenthub.py,48,2026-01-21,2026-12-22T17:52:00
+no,86,dowinvestmentrecovery,zero_suspicious,0,0,0,,,,dowinvestmentrecovery.py,39,2026-02-02,2026-12-22T17:37:18
+no,2198,tradewestsales,zero_suspicious,0,0,0,,,,tradewestsales.py,24,2025-12-17,2026-12-22T17:55:02
+no,1,bidSpotter,error,0,0,0,ModuleNotFoundError,Scraper module 'BidSpoter.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,BidSpoter.py,0,,2026-12-22T17:33:27
+no,24,aucto,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""div[class='row lot-list']""}",,aucto.py,0,,2026-12-22T17:34:21
+no,27,equipnet,error,0,0,0,ModuleNotFoundError,Scraper module 'equipnet.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,equipnet.py,0,,2026-12-22T17:34:23
+no,29,auctionsinternational,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""fieldset[class='pager']""}",,auctionsinternational.py,0,,2026-12-22T17:34:25
+no,34,clubbid,error,0,0,0,ModuleNotFoundError,Scraper module 'clubbid.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,clubbid.py,0,,2026-12-22T17:34:38
+no,43,crgllc,error,0,0,0,ModuleNotFoundError,Scraper module 'crgllc.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,crgllc.py,0,,2026-12-22T17:34:52
+no,44,lyonauction,error,0,0,0,ModuleNotFoundError,Scraper module 'lyonauction.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,lyonauction.py,0,,2026-12-22T17:34:55
+no,47,btmindustrial,error,0,0,0,ModuleNotFoundError,Scraper module 'btmindustrial.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,btmindustrial.py,0,,2026-12-22T17:34:58
+no,56,gsaauctions,error,0,0,0,ModuleNotFoundError,Scraper module 'gsaauctions.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,gsaauctions.py,0,,2026-12-22T17:35:00
+no,62,bidauctionmasters,error,0,0,0,ModuleNotFoundError,Scraper module 'bidauctionmasters.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,bidauctionmasters.py,0,,2026-12-22T17:35:31
+no,65,orbitbid,error,0,0,0,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,,orbitbid.py,0,,2026-12-22T17:35:34
+no,71,grafeauction,error,0,0,0,ModuleNotFoundError,Scraper module 'grafeauction.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,grafeauction.py,0,,2026-12-22T17:36:50
+no,80,imdauctions,error,0,0,0,ModuleNotFoundError,Scraper module 'imdauctions.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,imdauctions.py,0,,2026-12-22T17:36:52
+no,83,inventorymmrd,error,0,0,0,IndexError,list index out of range,,inventorymaterialmg.py,0,,2026-12-22T17:36:55
+no,85,jjkane,error,0,0,0,ModuleNotFoundError,Scraper module 'jjkane.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,jjkane.py,0,,2026-12-22T17:37:15
+no,90,edinburgauction,error,0,0,0,ModuleNotFoundError,Scraper module 'edinburgauction.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,edinburgauction.py,0,,2026-12-22T17:38:26
+no,100,auctionresource,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""h3[class='no-mt hidden-xs text-ellipsis']""}",,auctionresource.py,0,,2026-12-22T17:39:15
+no,132,thebranfordgroup,error,0,0,0,ModuleNotFoundError,Scraper module 'thebranfordgroup.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,thebranfordgroup.py,0,,2026-12-22T17:39:56
+no,1134,allsurplus,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""div[class='col-8']""}",,allsurplus.py,0,,2026-12-22T17:41:27
+no,1136,mclemoreauction,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""fieldset[class='pager']""}",,mclemoreauction.py,0,,2026-12-22T17:41:52
+no,1141,bismanonline,error,0,0,0,TimeoutException,Message: ,,bismanonline.py,0,,2026-12-22T17:43:39
+no,1143,westauction,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""fieldset[class='pager']""}",,westauction.py,0,,2026-12-22T17:43:59
+no,1144,publicsurplus,error,0,0,0,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,,publicsurplus.py,0,,2026-12-22T17:44:16
+no,2151,weaverauctions,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""h4[class='h5 g-color-dark-blue g-font-weight-600 g-mb-10']""}",,weaverauctions.py,0,,2026-12-22T17:44:56
+no,2153,bpiauctions,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""[id=""currentNumberOfItems""]""}",,bpiauctions.py,0,,2026-12-22T17:45:15
+no,2156,cyberauctions,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""xpath"",""selector"":""//ul[@class='pagination pagination-sm']/li[last()-4]/a""}",,cyberauctions.py,0,,2026-12-22T17:45:26
+no,2157,hostetterauctioneers,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""[id=""navbar-desktop-search-input""]""}",,hostetterauctioneers.py,0,,2026-12-22T17:45:34
+no,2160,rollerauction,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""p[class='small mb-1']""}",,rowellauctions.py,0,,2026-12-22T17:45:56
+no,2163,twinportsbid,error,0,0,37,NameError,name 'keyword' is not defined,,twinportsbid.py,0,,2026-12-22T17:46:15
+no,2166,bidderone,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""p[class='small mb-1']""}",,bidderone.py,0,,2026-12-22T17:47:02
+no,2172,bidbrown,error,0,0,0,ModuleNotFoundError,Scraper module 'bidbrown.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,bidbrown.py,0,,2026-12-22T17:48:41
+no,2173,eddisons,error,0,0,0,ModuleNotFoundError,Scraper module 'eddisons.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,eddisons.py,0,,2026-12-22T17:48:43
+no,2175,mcbid,error,0,0,0,ModuleNotFoundError,Scraper module 'mcbid.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,mcbid.py,0,,2026-12-22T17:49:09
+no,2176,obermanauction,error,0,0,0,ModuleNotFoundError,Scraper module 'obermanauction.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,obermanauction.py,0,,2026-12-22T17:49:12
+no,2180,ncmauctions,error,0,0,0,ModuleNotFoundError,Scraper module 'ncmauctions.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,ncmauctions.py,0,,2026-12-22T17:49:52
+no,2185,platinummachines,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""small[class='text-secondary']""}",,platinummachines.py,0,,2026-12-22T17:50:23
+no,2188,varnerequipment,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""span[class='Units']""}",,varnerequipment.py,0,,2026-12-22T17:51:40
+no,2191,oilfieldtrader,error,0,0,0,ModuleNotFoundError,Scraper module 'oilfieldtrader.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,oilfieldtrader.py,0,,2026-12-22T17:54:36
+no,2193,bidonequipment,error,0,0,0,ModuleNotFoundError,Scraper module 'bidonequipment.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,bidonequipment.py,0,,2026-12-22T17:54:42
+no,2194,tradequip,error,0,0,0,ModuleNotFoundError,Scraper module 'tradequip.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,tradequip.py,0,,2026-12-22T17:54:48
+no,2196,greenandsons,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""h1[class='list-title']""}",,greenandsons.py,0,,2026-12-22T17:54:53
+no,2201,machinetools,error,0,0,0,ModuleNotFoundError,Scraper module 'machinetoolsbid.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,machinetoolsbid.py,0,,2026-12-22T17:55:36
+no,2203,machinio,error,0,0,0,ModuleNotFoundError,Scraper module 'machinio.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,machinio.py,0,,2026-12-22T17:55:41
+no,2204,surplusrecord,error,0,0,0,ModuleNotFoundError,Scraper module 'surplusrecord.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,surplusrecord.py,0,,2026-12-22T17:55:47
+no,2205,labx,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""h2[class='title h1-clone forSaleTitle']""}",,labx.py,0,,2026-12-22T17:55:52
+no,2206,rigzone,error,0,0,0,ModuleNotFoundError,Scraper module 'rigzone.py' not found in C:\agt\code_v3\auction-worker\AllDataScript,,rigzone.py,0,,2026-12-22T17:56:15
+no,2207,drillingequipmentresources,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""xpath"",""selector"":""//p[contains(text(), 'No products were found matching your selection.')]""}",,drillingequipmentresources.py,0,,2026-12-22T17:56:21
+no,2218,dukeenergysurplus,error,0,0,0,IndexError,list index out of range,,dukeenergysurplus.py,0,,2026-12-22T18:02:45
+no,2219,equiplincauctions,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""span[class='show-for-medium']""}",,equiplincauctions.py,0,,2026-12-22T18:02:52
+no,2221,exfactoryauctions,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""link text"",""selector"":""View all listings""}",,exfactoryauctions.py,0,,2026-12-22T18:03:14
+no,2227,godove,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""div[class='col-8']""}",,godove.py,0,,2026-12-22T18:05:15
+no,2228,greenandsons,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""h1[class='list-title']""}",,greenandsons.py,0,,2026-12-22T18:05:33
+no,2231,linkwarehouse,error,0,0,0,WebDriverException,Message: unknown error: net::ERR_NAME_NOT_RESOLVED,,linkwarehouse.py,0,,2026-12-22T18:06:29
+no,2234,machinesused,error,0,0,0,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,,machinesused.py,0,,2026-12-22T18:08:57
+no,2235,machinetoolbids,error,0,0,0,ValueError,invalid literal for int() with base 10: '',,machinetoolbids.py,0,,2026-12-22T18:09:52
+no,2238,mesauctions,error,0,0,0,WebDriverException,Message: unknown error: net::ERR_NAME_NOT_RESOLVED,,mesauctions.py,0,,2026-12-22T18:11:41
+no,2239,northstateauctions,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""fieldset[class='pager']""}",,northstateauctions.py,0,,2026-12-22T18:11:42
+no,2240,repocast,error,0,0,0,WebDriverException,Message: unknown error: net::ERR_CONNECTION_TIMED_OUT,,repocast.py,0,,2026-12-22T18:11:48
+no,2241,rockanddirt,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""p[class='results-count st-results-count']""}",,rockanddirt.py,0,,2026-12-22T18:11:57
+no,2244,soldasap,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""css selector"",""selector"":""p[class='small mb-1']""}",,soldasap.py,0,,2026-12-22T18:12:37
+no,2246,ssllc,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""xpath"",""selector"":""//div[@class='medium-8 columns main-content']/div/div[2]/p""}",,ssllc.py,0,,2026-12-22T18:13:10
+no,2249,taysauctions,error,0,0,0,NoSuchElementException,"Message: no such element: Unable to locate element: {""method"":""xpath"",""selector"":""//fieldset[1]/div[1]""}",,taysauctions.py,0,,2026-12-22T18:13:32

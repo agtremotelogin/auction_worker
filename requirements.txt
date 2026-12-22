@@ -1,7 +1,8 @@
 temporalio>=1.7.0
 httpx>=0.27.0
 selenium>=4.20.0
-pandas>=2.2.0
+# <3: legacy scrapers read rows by position (row[0]); pandas 3 raises KeyError: 0 for that.
+pandas>=2.2,<3
 pydantic>=2.7.0
 pydantic-settings>=2.3.0
 dateparser>=1.2.0
