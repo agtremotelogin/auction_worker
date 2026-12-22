@@ -10,6 +10,8 @@ from typing import Any
 import pandas as pd
 
 from worker_core.driver_compat import get_driver_state
+# Legacy `saveImageInFolder` (scripts import it from filterScripts); see worker_core/images.py.
+from worker_core.images import NO_IMAGE, configure_images, move_image_to_processed, saveImageInFolder  # noqa: F401
 
 _ACTIVE_URL_CHECKER: contextvars.ContextVar[Any] = contextvars.ContextVar(
     "worker_active_url_checker", default=None
@@ -59,11 +61,6 @@ def uniqueLotNo(URL: str) -> str:
         return "Available"
 
     return URL
-
-
-def saveImageInFolder(Img_URL: str, Site_Name: str, Lot_No: str) -> str:
-    """No-op image handler (`TODO`: binary image upload deferred; store Img_URL only)."""
-    return "Not available"
 
 
 def _combine_column_masks(column_masks: list[list[bool]]) -> list[bool]:

@@ -161,6 +161,8 @@ class LotRecord:
     customer_record_id: str | None = None
     search_item_in_quote: str | None = None
     extract_date: str | None = None
+    # Name of the lot image the worker downloaded (legacy `saveImageInFolder`), "" if none.
+    image_name: str = ""
 
 
 @dataclass
@@ -187,6 +189,9 @@ class IngestBatchResponse:
     batch_seq: int
     received_count: int
     upserted_count: int
+    # Keyword pipeline: image name -> Lot_Id of each newly inserted lot that has an image, so the
+    # worker can rename it to `processed/<Lot_Id>.jpg` like the legacy master did.
+    inserted_images: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass

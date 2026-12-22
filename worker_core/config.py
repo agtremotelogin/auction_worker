@@ -40,6 +40,10 @@ class WorkerSettings(BaseSettings):
     # Base folder containing Scripts/ and AllDataScript/
     worker_root_dir: Path = Path(__file__).resolve().parent.parent
 
+    # Lot images, like legacy: scripts download to <image_dir>/raw/<site>_<lot>_<sec>.jpg; new
+    # keyword lots are then renamed to <image_dir>/processed/<Lot_Id>.jpg. Default <worker_root_dir>/data.
+    image_dir: Path | None = None
+
     # Per-VM rotating worker logs (defaults to <worker_root_dir>/logs)
     worker_log_dir: Path | None = None
     worker_log_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0)

@@ -44,6 +44,7 @@ def install_runtime_shims(
 
     # 1. Alias `filterScripts` -> DB-free `worker_filters`
     sys.modules["filterScripts"] = worker_filters
+    worker_filters.configure_images(settings.image_dir or settings.worker_root_dir / "data")
 
     # 2. Provide `path` fallback if legacy `path.py` package isn't installed
     if "path" not in sys.modules:

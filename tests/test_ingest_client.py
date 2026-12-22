@@ -184,3 +184,45 @@ def test_check_url_exists_caches_results():
         assert client.check_url_exists("https://site.com/known") is True  # served from cache
         assert client.check_url_exists("https://site.com/new") is False
         assert http_calls[0] == 2  # only 2 distinct URLs queried over HTTP
+
+
+def test_images_are_downloaded_and_new_lots_renamed_like_legacy(tmp_path, monkeypatch):
+    import io
+    import urllib.request
+
+    from worker_core import images, worker_filters
+    from worker_core.ingest_client import row_dict_to_lot_record
+
+    def fake_urlopen(url, timeout=None):
+        if "broken" in url:
+            raise OSError("404")
+        return io.BytesIO(b"JPEGDATA")
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(images, "_IMAGE_DIR", None)
+    assert worker_filters.saveImageInFolder("https://x/a.jpg", "s", "1") == "Not available"  # not configured
+
+    worker_filters.configure_images(tmp_path)
+    name = worker_filters.saveImageInFolder("https://x/a.jpg", "govdeals", "A/7")
+    assert name.startswith("govdeals_A_7_")  # legacy <site>_<lot>_<second>, "/" made file-safe
+    assert (tmp_path / "raw" / f"{name}.jpg").read_bytes() == b"JPEGDATA"
+    assert worker_filters.saveImageInFolder("https://x/broken.jpg", "govdeals", "8") == "Not available"
+    assert worker_filters.saveImageInFolder("N/A", "govdeals", "9") == "Not available"
+    assert sorted(p.name for p in (tmp_path / "raw").iterdir()) == [f"{name}.jpg"]  # no half files
+
+    assert row_dict_to_lot_record({"Lot_No": "7", "imageName": name}).image_name == name
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(gzip.decompress(request.content).decode("utf-8"))
+        return httpx.Response(200, json={
+            "run_id": body["run_id"], "batch_seq": body["batch_seq"], "received_count": 1,
+            "upserted_count": 1, "inserted_images": {name: 4242},
+        })
+
+    with IngestClient("http://master.local:8000", client=_mock_transport(handler), sleep_fn=lambda _: None) as client:
+        flusher = BatchFlusher(client=client, run_id="r", pipeline="keyword", site_id=3, site_name="govdeals",
+                               keyword="Pipe")
+        flusher.add_dataframe(pd.DataFrame([{"Lot_No": "7", "Item_Name": "Lathe", "imageName": name}]))
+
+    assert (tmp_path / "processed" / "4242.jpg").read_bytes() == b"JPEGDATA"
+    assert not (tmp_path / "raw" / f"{name}.jpg").exists()

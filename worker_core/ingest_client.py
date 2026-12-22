@@ -11,6 +11,7 @@ from typing import Any, Callable, Iterable
 
 import httpx
 
+from worker_core import images
 from worker_core.contracts import (
     CONTRACT_VERSION,
     CheckUrlsRequest,
@@ -109,6 +110,7 @@ class IngestClient:
             batch_seq=int(data["batch_seq"]),
             received_count=int(data["received_count"]),
             upserted_count=int(data["upserted_count"]),
+            inserted_images={str(k): int(v) for k, v in (data.get("inserted_images") or {}).items()},
         )
 
     def check_urls_exist(self, urls: Iterable[str], chunk_size: int = 500) -> dict[str, bool]:
@@ -156,6 +158,7 @@ def row_dict_to_lot_record(row: dict[str, Any], fallback_keyword: str | None = N
         url=_clean_cell(row.get("URL")),
         img_url=_clean_cell(row.get("Img_URL")),
         search_item_in_quote=fallback_keyword,
+        image_name=_clean_cell(row.get("imageName")),
     )
 
 
@@ -257,6 +260,9 @@ class BatchFlusher:
                 chunk_is_final,
             )
             responses.append(resp)
+            # Like the legacy master: a newly inserted lot's image becomes processed/<Lot_Id>.jpg.
+            for image_name, lot_id in resp.inserted_images.items():
+                images.move_image_to_processed(image_name, lot_id)
             if self._on_flush is not None:
                 self._on_flush(resp)
 

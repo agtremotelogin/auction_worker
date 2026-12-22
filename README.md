@@ -1,5 +1,7 @@
 # Auction Worker (`auction-worker`)
 
+> **Deploying on Ubuntu servers:** see [DEPLOY.md](../DEPLOY.md) (Python 3.14, Chrome + Xvfb, systemd, cron, firewall).
+
 Stateless scraping worker repository for Windows VMs (**Temporal Cloud + Selenium 4 + Master FastAPI Data Plane**).
 
 > **Zero DB Access:** This repo contains zero DB files (`schema.sql`, `db.py`), zero DB drivers (`psycopg`, `sqlalchemy`), and zero DB credentials. It is safe to deploy via `git clone` / `git pull` onto any number of horizontal Windows Worker VMs.
