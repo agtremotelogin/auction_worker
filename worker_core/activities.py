@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import socket
 import traceback as tb_mod
 from typing import Any
 
@@ -25,6 +26,7 @@ from worker_core.contracts import (
     SubLinkDiscoveryTask,
 )
 from worker_core.driver_compat import driver_execution_scope, get_driver_state
+from worker_core.failure_capture import make_failure_capture
 from worker_core.ingest_client import IngestClient, IngestClientError
 from worker_core.scraper_adapter import (
     execute_scrape_unit_with_adapter,
@@ -119,6 +121,10 @@ def _build_step_error(
     exc: Exception,
     target_url: str | None = None,
 ) -> StepLogEvent:
+    message = _compact_error_message(exc)
+    evidence = getattr(exc, "_worker_evidence", None)
+    if evidence:  # screenshot + HTML saved on this worker when the script failed
+        message += f" | page saved on {socket.gethostname()}: {evidence}.png/.html"
     return StepLogEvent(
         run_id=run_id,
         pipeline=pipeline,
@@ -129,7 +135,7 @@ def _build_step_error(
         attempt=_current_attempt(),
         target_url=target_url,
         error_type=type(exc).__name__,
-        error_message=_compact_error_message(exc),
+        error_message=message,
         traceback=_compact_traceback(exc),
     )
 
@@ -166,7 +172,8 @@ class WorkerActivities:
         folder = self.settings.worker_root_dir / "Scripts"
 
         try:
-            with driver_execution_scope(heartbeat_fn=_safe_heartbeat):
+            capture = make_failure_capture(self.settings, task.site_name, "sub_links")
+            with driver_execution_scope(heartbeat_fn=_safe_heartbeat, failure_capture=capture):
                 _mod, fn = load_scraper_callable(folder, task.sub_script_name)
                 raw_urls = fn([])
                 _raise_if_cancelled()

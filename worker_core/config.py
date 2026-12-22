@@ -44,6 +44,11 @@ class WorkerSettings(BaseSettings):
     # keyword lots are then renamed to <image_dir>/processed/<Lot_Id>.jpg. Default <worker_root_dir>/data.
     image_dir: Path | None = None
 
+    # When a script fails, save a screenshot + the page HTML (default <log dir>/failures/<date>/).
+    # Kept this many days; 0 turns it off.
+    failure_capture_dir: Path | None = None
+    failure_capture_days: int = Field(default=7, ge=0)
+
     # Per-VM rotating worker logs (defaults to <worker_root_dir>/logs)
     worker_log_dir: Path | None = None
     worker_log_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0)

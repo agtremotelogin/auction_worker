@@ -18,6 +18,7 @@ from worker_core import worker_filters
 from worker_core.config import WorkerSettings
 from worker_core.contracts import FilterRuleSet, ScrapeUnitTask
 from worker_core.driver_compat import driver_execution_scope, install_selenium_compat
+from worker_core.failure_capture import make_failure_capture
 from worker_core.ingest_client import BatchFlusher, IngestClient
 
 _MANDATORY_KEYWORDS = {"plate", "paper", "oxygen", "sheet"}
@@ -236,7 +237,8 @@ def execute_scrape_unit_with_adapter(
         on_flush=(lambda resp: heartbeat_fn(f"flushed_batch:{resp.batch_seq}")) if heartbeat_fn else None,
     )
 
-    with driver_execution_scope(heartbeat_fn=heartbeat_fn) as driver_state:
+    capture = make_failure_capture(settings, task.site_name, task.keyword)
+    with driver_execution_scope(heartbeat_fn=heartbeat_fn, failure_capture=capture) as driver_state:
         with worker_filters.filter_runtime_scope(url_checker=ingest_client):
             raw_count, raw_df = invoke_scraper_callable(fn, task, rules.negative_positive)
             filtered_df = apply_post_scrape_filters(raw_df, task)

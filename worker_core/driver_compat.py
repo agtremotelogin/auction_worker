@@ -62,12 +62,26 @@ def get_driver_state() -> DriverExecutionState | None:
 
 
 @contextlib.contextmanager
-def driver_execution_scope(heartbeat_fn: Callable[[str], None] | None = None):
-    """Context manager tracking all Chrome instances opened by a scraper and quitting them on exit."""
+def driver_execution_scope(
+    heartbeat_fn: Callable[[str], None] | None = None,
+    failure_capture: Callable[[DriverExecutionState], str | None] | None = None,
+):
+    """Context manager tracking all Chrome instances opened by a scraper and quitting them on exit.
+
+    If the scraper fails (not a cancellation), `failure_capture` runs first, while Chrome is still
+    open; the saved files' path is put on the exception as `_worker_evidence`.
+    """
     state = DriverExecutionState(heartbeat_fn=heartbeat_fn)
     token = _CURRENT_DRIVER_STATE.set(state)
     try:
         yield state
+    except Exception as exc:
+        if failure_capture is not None and "Cancelled" not in type(exc).__name__:
+            with contextlib.suppress(Exception):
+                evidence = failure_capture(state)
+                if evidence:
+                    exc._worker_evidence = evidence  # type: ignore[attr-defined]
+        raise
     finally:
         state.cleanup()
         _CURRENT_DRIVER_STATE.reset(token)

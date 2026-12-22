@@ -302,3 +302,81 @@ def huge_selenium_err(keyword, site_link_url, a, b):
     detail = exc_info.value.details[0]
     assert len(detail["traceback"]) <= 900
     assert "huge_selenium_err.py" in detail["traceback"]
+
+
+# --- Failure capture: screenshot + page HTML when a script fails (no script changes needed) ---
+
+_CAPTURE_SCRIPT = """
+from worker_core.driver_compat import get_driver_state
+
+class FakeChrome:
+    page_source = "<html><body>Access denied</body></html>"
+    def __init__(self, log):
+        self.log = log
+    def save_screenshot(self, path):
+        open(path, "wb").write(b"PNG")
+        self.log.append("screenshot")
+        return True
+    def quit(self):
+        self.log.append("quit")
+        self._worker_quit = True
+
+LOG = []
+
+def {name}(keyword, site_link_url, a, b):
+    drv = FakeChrome(LOG)
+    get_driver_state().drivers.append(drv)   # what webdriver.Chrome(...) does via the shim
+    {before_fail}
+    raise RuntimeError("no such element: #search")
+"""
+
+
+def _capture_task(script: str) -> ScrapeUnitTask:
+    return ScrapeUnitTask(
+        contract_version=CONTRACT_VERSION, run_id="run-cap", pipeline="keyword", site_id=4,
+        site_name="bid2buy", site_category=None, script_folder="Scripts", script_name=f"{script}.py",
+        keyword="Pipe Fittings",
+    )
+
+
+def test_failed_script_page_is_saved_before_chrome_closes(tmp_path: Path):
+    import sys as _sys
+
+    (tmp_path / "Scripts").mkdir()
+    (tmp_path / "Scripts" / "capture_site.py").write_text(
+        _CAPTURE_SCRIPT.format(name="capture_site", before_fail="pass"), encoding="utf-8")
+    settings = WorkerSettings(_env_file=None, worker_root_dir=tmp_path, failure_capture_dir=tmp_path / "failures")
+    old_day = tmp_path / "failures" / "2000-01-01"
+    old_day.mkdir(parents=True)
+
+    with pytest.raises(ApplicationError) as exc_info:
+        WorkerActivities(allowed_pipeline="keyword", settings=settings).execute_scrape_unit(_capture_task("capture_site"))
+
+    saved = sorted(p.name for p in (tmp_path / "failures").rglob("*.*"))
+    assert len(saved) == 2 and saved[0].endswith("_bid2buy_Pipe_Fittings.html") and saved[1].endswith(".png")
+    html = next((tmp_path / "failures").rglob("*.html")).read_text(encoding="utf-8")
+    assert "Access denied" in html
+    assert not old_day.exists()  # days older than FAILURE_CAPTURE_DAYS are deleted
+    assert " | page saved on " in str(exc_info.value) and ".png/.html" in str(exc_info.value)
+    mod = next(m for name, m in list(_sys.modules.items()) if name.endswith("capture_site") and hasattr(m, "LOG"))
+    assert mod.LOG == ["screenshot", "quit"]  # captured first, then Chrome closed
+
+
+def test_no_capture_when_script_closed_chrome_or_capture_is_off(tmp_path: Path):
+    (tmp_path / "Scripts").mkdir()
+    (tmp_path / "Scripts" / "closes_first.py").write_text(
+        _CAPTURE_SCRIPT.format(name="closes_first", before_fail="drv.quit()"), encoding="utf-8")
+    (tmp_path / "Scripts" / "capture_off.py").write_text(
+        _CAPTURE_SCRIPT.format(name="capture_off", before_fail="pass"), encoding="utf-8")
+
+    on = WorkerSettings(_env_file=None, worker_root_dir=tmp_path, failure_capture_dir=tmp_path / "f1")
+    with pytest.raises(ApplicationError) as e1:
+        WorkerActivities(allowed_pipeline="keyword", settings=on).execute_scrape_unit(_capture_task("closes_first"))
+    off = WorkerSettings(_env_file=None, worker_root_dir=tmp_path, failure_capture_dir=tmp_path / "f2",
+                         failure_capture_days=0)
+    with pytest.raises(ApplicationError) as e2:
+        WorkerActivities(allowed_pipeline="keyword", settings=off).execute_scrape_unit(_capture_task("capture_off"))
+
+    for e, d in ((e1, "f1"), (e2, "f2")):
+        assert "page saved" not in str(e.value)
+        assert not list((tmp_path / d).rglob("*.*")) if (tmp_path / d).exists() else True
