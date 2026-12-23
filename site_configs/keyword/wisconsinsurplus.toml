@@ -1,0 +1,6 @@
+# Wisconsin Surplus - Maxanet platform. Replaces Scripts/wisconsinsurplus.py.
+extends = "platforms/maxanet"
+base_url = "https://bid.wisconsinsurplus.com"
+
+[fields]
+Auctioneer = { value = "wisconsinsurplus" }

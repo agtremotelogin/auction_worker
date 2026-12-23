@@ -1,0 +1,6 @@
+# Twin Ports Bid - Maxanet platform. Replaces Scripts/twinportsbid.py.
+extends = "platforms/maxanet"
+base_url = "https://bid.twinportsbid.com"
+
+[fields]
+Auctioneer = { value = "twinportsbid" }

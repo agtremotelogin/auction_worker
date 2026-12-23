@@ -1,0 +1,407 @@
+"""Site engine tests: settings validation, field rules and the scrape flow (fake browser, no Chrome)."""
+
+from __future__ import annotations
+
+import textwrap
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from site_engine import (
+    ConfigError,
+    EngineServices,
+    SiteBlockedError,
+    SiteLayoutError,
+    SiteRunner,
+    all_config_paths,
+    find_site_config,
+    load_site_config,
+)
+from site_engine.config import FieldSpec
+from site_engine.fields import finish_value, read_fields
+from site_engine.hooks import countdown_to_date, month_day_to_date
+from site_engine.locator import parse_locator
+
+REAL_CONFIGS = Path(__file__).resolve().parent.parent / "site_configs"
+
+
+# ---- helpers ------------------------------------------------------------------------------------
+
+def write(root: Path, rel: str, body: str) -> Path:
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(textwrap.dedent(body), encoding="utf-8")
+    return path
+
+
+BASIC = """
+    start_url = "https://example.com/"
+    [search]
+    box = "css:input#q"
+    [page]
+    items = "css:div.card"
+    no_results = "text:Nothing found"
+    [fields]
+    URL = { find = "css:a @href", required = true }
+    Item_Name = { find = "css:h3", required = true }
+    Lot_No = { from = "URL", regex = 'lot/(\\d+)' }
+    Auction_Type = { value = "For Auction" }
+    [paging]
+    type = "next_click"
+    next = "link:Next"
+"""
+
+
+def load(tmp_path: Path, body: str = BASIC, pipeline: str = "keyword"):
+    return load_site_config(write(tmp_path, f"{pipeline}/site.toml", body), pipeline, root=tmp_path)
+
+
+class FakeBrowser:
+    """Pages of cards. A card is {selector text: value}; detail pages are {url: {selector: value}}."""
+
+    def __init__(self, pages, no_results=False, details=None, blocked=False):
+        self.pages = pages
+        self.page = 0
+        self.no_results = no_results
+        self.details = details or {}
+        self.blocked = blocked
+        self.url = ""
+        self.typed = None
+        self.quit_called = False
+
+    # navigation
+    def open(self, url):
+        self.url = url
+        if self.blocked:
+            raise SiteBlockedError("blocked")
+
+    @property
+    def current_url(self):
+        return self.url
+
+    def pause(self, seconds):
+        pass
+
+    def quit(self):
+        self.quit_called = True
+
+    # reading
+    def find_all(self, locator, within=None):
+        if locator.raw == "css:div.card":
+            return [] if self.no_results else list(self.pages[self.page])
+        return []
+
+    def read(self, locator, within=None):
+        source = within if within is not None else self.details.get(self.url, {})
+        return source.get(locator.raw)
+
+    def count(self, locator):
+        return len(self.find_all(locator))
+
+    def signature(self, items):
+        return f"{self.page}|{self.typed}"
+
+    def wait_for_any(self, locators, seconds):
+        if self.no_results:
+            return 1 if len(locators) > 1 else None
+        return 0 if self.pages and self.pages[self.page] else None
+
+    def wait_until(self, condition, seconds):
+        return condition()
+
+    def wait_stable(self, items, seconds, quiet=1.0):
+        return True
+
+    # actions
+    def click(self, locator, skip_disabled=False):
+        if locator.raw == "link:Next" and self.page + 1 < len(self.pages):
+            self.page += 1
+            return True
+        return False
+
+    def type_text(self, box, text, submit):
+        self.typed = text
+
+    def dismiss(self, popups):
+        return 0
+
+    def scroll_to_bottom(self):
+        pass
+
+    def scroll_into_view(self, el):
+        pass
+
+    def raise_if_blocked(self, title_only=False):
+        pass
+
+
+def card(n, title="Steel Pipe 4in"):
+    return {"css:a @href": f"https://example.com/lot/{n}", "css:h3": title}
+
+
+def run(config, browser, keyword="Pipe", **service_kw):
+    services = EngineServices(new_driver=lambda: None, make_browser=lambda _d: browser, **service_kw)
+    return SiteRunner(config, services, site_name="example").run(keyword)
+
+
+# ---- selectors ----------------------------------------------------------------------------------
+
+def test_locator_parsing():
+    assert parse_locator("css:h3 a @href").attr == "href"
+    assert parse_locator("div.card").kind == "css"  # no prefix = CSS
+    assert parse_locator("link:Next").selenium() == ("link text", "Next")
+    by, value = parse_locator("xpath://b").selenium(relative=True)
+    assert value == ".//b"  # inside a card: always relative (legacy first-card bug)
+    assert parse_locator("text:Item Location").selenium(relative=True)[1].startswith(".//*")
+    with pytest.raises(ConfigError):
+        parse_locator("css:", "fields.URL")
+
+
+# ---- settings validation ------------------------------------------------------------------------
+
+def test_valid_settings_load(tmp_path):
+    cfg = load(tmp_path)
+    assert cfg.name == "site" and cfg.pipeline == "keyword" and cfg.needs_keyword
+    assert cfg.output.images is True and cfg.output.prefilter == ("Item_Name",)  # keyword defaults
+
+
+def test_unknown_setting_is_rejected(tmp_path):
+    with pytest.raises(ConfigError, match="unknown setting"):
+        load(tmp_path, BASIC.replace('[paging]', '[paging]\nmax_page = 3'))
+
+
+def test_unknown_field_name_is_rejected(tmp_path):
+    with pytest.raises(ConfigError, match="unknown field"):
+        load(tmp_path, BASIC.replace("[fields]", "[fields]\nTitle = \"css:h3\""))
+
+
+def test_keyword_settings_need_a_search(tmp_path):
+    body = BASIC.replace('[search]\n    box = "css:input#q"', "")
+    with pytest.raises(ConfigError, match="search"):
+        load(tmp_path, body)
+
+
+def test_alldata_settings_must_not_search(tmp_path):
+    with pytest.raises(ConfigError, match="must not search"):
+        load(tmp_path, BASIC, pipeline="alldata")
+
+
+def test_from_must_refer_to_an_earlier_field(tmp_path):
+    body = BASIC.replace("[fields]", "[fields]\nLocation = { from = \"Auctioneer\" }")
+    with pytest.raises(ConfigError, match="must be a field read before it"):
+        load(tmp_path, body)
+
+
+def test_unknown_hook_is_rejected(tmp_path):
+    with pytest.raises(ConfigError, match="unknown hook"):
+        load(tmp_path, BASIC.replace('Item_Name = { find = "css:h3", required = true }',
+                                     'Item_Name = { find = "css:h3", hook = "nope" }'))
+
+
+def test_extends_merges_platform_template(tmp_path):
+    write(tmp_path, "platforms/plat.toml", BASIC.replace('start_url = "https://example.com/"',
+                                                         'start_url = "{base_url}/Public/"'))
+    path = write(tmp_path, "keyword/one.toml", """
+        extends = "platforms/plat"
+        base_url = "https://bid.one.com"
+        [fields]
+        Auctioneer = { value = "one" }
+    """)
+    cfg = load_site_config(path, "keyword", root=tmp_path)
+    assert cfg.start_url == "https://bid.one.com/Public/"
+    assert set(cfg.fields) >= {"URL", "Item_Name", "Auctioneer"}  # merged, not replaced
+
+
+def test_registry_finds_settings_case_insensitively_and_respects_enabled(tmp_path):
+    write(tmp_path, "keyword/MySite.toml", BASIC)
+    assert find_site_config(tmp_path, "Scripts", "mysite.py") is not None
+    assert find_site_config(tmp_path, "AllDataScript", "mysite.py") is None  # other pipeline
+    write(tmp_path, "keyword/off.toml", "enabled = false\n" + textwrap.dedent(BASIC))
+    assert find_site_config(tmp_path, "Scripts", "off.py") is None  # disabled -> legacy script
+
+
+def test_all_real_settings_files_are_valid():
+    paths = all_config_paths(REAL_CONFIGS)
+    assert paths, "no settings files found"
+    for pipeline, path in paths:
+        load_site_config(path, pipeline, root=REAL_CONFIGS)
+
+
+# ---- field rules --------------------------------------------------------------------------------
+
+def test_field_regex_date_hook_and_default():
+    spec = FieldSpec(name="AuctionDate", regex=__import__("re").compile(r"([A-Z][a-z]+ \d{1,2} \d{4})"),
+                     date_formats=("%b %d %Y",))
+    assert finish_value(spec, " : Thu Dec 31 2026 10:32 PM") == "12/31/2026"
+    assert finish_value(FieldSpec(name="Location", default="N/A"), "   ") == "N/A"
+    assert finish_value(FieldSpec(name="Lot_No", hook="digits"), "Lot # 0012") == "0012"
+
+
+def test_countdown_hook():
+    now = datetime(2026, 12, 23, 10, 0)
+    assert countdown_to_date("1D, 3H, 34M", now=now) == "12/24/2026"
+    assert countdown_to_date("13 days 6 hours", now=now) == "01/05/2027"
+    assert countdown_to_date("Closed", now=now) == ""
+
+
+def test_month_day_hook_adds_the_right_year():
+    now = datetime(2026, 12, 23, 10, 0)
+    assert month_day_to_date("December 30", now=now) == "12/30/2026"
+    assert month_day_to_date("January 11", now=now) == "01/11/2027"  # already passed -> next year
+    assert month_day_to_date("Dec 20", now=now) == "12/20/2026"  # a few days ago stays this year
+    assert month_day_to_date("Closed", now=now) == ""
+
+
+def test_required_field_missing_is_reported():
+    specs = {"URL": FieldSpec(name="URL", find=(parse_locator("css:a @href"),), required=True)}
+    values, missing = read_fields(specs, lambda loc, within: None, within={})
+    assert missing == ["URL"] and values["URL"] == ""
+
+
+# ---- scrape flow --------------------------------------------------------------------------------
+
+def test_engine_reads_all_pages_and_builds_legacy_table(tmp_path):
+    cfg = load(tmp_path)
+    browser = FakeBrowser([[card(1), card(2)], [card(3), card(2)]])  # lot 2 shows twice
+    result = run(cfg, browser)
+    assert browser.typed == "Pipe" and browser.quit_called
+    assert result.stats.pages == 2 and result.stats.duplicates == 1
+    assert result.raw_count == 3
+    assert list(result.frame.columns)[:3] == ["Lot_No", "Item_Name", "Description"]
+    assert result.frame["Lot_No"].tolist() == ["1", "2", "3"]
+    assert result.frame["Item_Name"].iloc[0] == '"Steel Pipe 4in"'  # legacy quoting
+    assert result.frame["Auction_Type"].iloc[0] == "For Auction"
+
+
+def test_no_results_marker_means_empty_not_error(tmp_path):
+    result = run(load(tmp_path), FakeBrowser([], no_results=True))
+    assert result.stats.no_results and result.frame.empty and result.raw_count == 0
+
+
+def test_changed_layout_raises(tmp_path):
+    broken = [{"css:h3": "title only"}]  # no URL in any card
+    with pytest.raises(SiteLayoutError, match="missing required"):
+        run(load(tmp_path), FakeBrowser([broken]))
+
+
+def test_blocked_site_raises_blocked_error(tmp_path):
+    with pytest.raises(SiteBlockedError):
+        run(load(tmp_path), FakeBrowser([[card(1)]], blocked=True))
+
+
+def test_prefilter_detail_pages_and_images(tmp_path):
+    body = BASIC + """
+    [detail]
+    [detail.fields]
+    Description = "css:div.desc"
+    """
+    cfg = load(tmp_path, body)
+    pages = [[card(1), card(2, title="Office chair")]]
+    details = {"https://example.com/lot/1": {"css:div.desc": "Schedule 40 & more!"}}
+    saved = []
+
+    def prefilter(df, cols, kw):
+        assert cols == ["Item_Name"]
+        return df[df["Item_Name"].str.contains(kw, case=False)]
+
+    def save_image(img, site, lot):
+        saved.append(lot)
+        return f"{site}_{lot}"
+
+    result = run(cfg, FakeBrowser(pages, details=details), prefilter=prefilter, save_image=save_image)
+    assert len(result.frame) == 1 and result.raw_count == 2  # chair filtered out before detail pages
+    assert result.stats.detail_pages == 1
+    assert result.frame["Description"].iloc[0] == '"Schedule 40  more"'  # special chars removed
+    assert result.frame["imageName"].iloc[0] == "Not available"  # no Img_URL -> no download
+    assert saved == []
+
+
+def test_alldata_skips_urls_already_in_db(tmp_path):
+    body = BASIC.replace('[search]\n    box = "css:input#q"', "")
+    cfg = load(tmp_path, body, pipeline="alldata")
+    assert cfg.output.skip_seen and not cfg.output.images  # All Data defaults
+    result = run(cfg, FakeBrowser([[card(1), card(2)]]), keyword="",
+                 is_seen=lambda url: url.endswith("/1"))
+    assert result.frame["URL"].tolist() == ["https://example.com/lot/2"]
+    assert result.stats.already_seen == 1
+
+
+def test_missing_keyword_is_a_config_error(tmp_path):
+    with pytest.raises(ConfigError, match="keyword is required"):
+        run(load(tmp_path), FakeBrowser([[card(1)]]), keyword="")
+
+
+def test_output_has_every_standard_column_in_order(tmp_path):
+    result = run(load(tmp_path), FakeBrowser([[card(1)]]))
+    assert list(result.frame.columns) == [
+        "Lot_No", "Item_Name", "Description", "Location", "Auction_Type",
+        "AuctionDate", "Auctioneer", "URL", "Img_URL", "imageName",
+    ]
+    assert isinstance(result.frame, pd.DataFrame) and not result.frame.isna().any().any()
+
+
+# ---- worker hook-up -----------------------------------------------------------------------------
+
+def _task(**kw):
+    from worker_core.contracts import ScrapeUnitTask
+
+    base = dict(
+        contract_version="1.0", run_id="run-x", pipeline="keyword", site_id=1, site_name="site",
+        site_category=None, script_folder="Scripts", script_name="site.py", keyword="Pipe",
+    )
+    base.update(kw)
+    return ScrapeUnitTask(**base)
+
+
+def test_worker_picks_engine_only_when_settings_exist_and_switch_is_on(tmp_path):
+    from worker_core.config import WorkerSettings
+    from worker_core.scraper_adapter import site_engine_config
+
+    write(tmp_path, "site_configs/keyword/site.toml", BASIC)
+    on = WorkerSettings(_env_file=None, worker_root_dir=tmp_path)
+    off = WorkerSettings(_env_file=None, worker_root_dir=tmp_path, site_engine_enabled=False)
+
+    assert site_engine_config(_task(), on) is not None
+    assert site_engine_config(_task(script_name="other.py"), on) is None  # no settings -> legacy
+    assert site_engine_config(_task(), off) is None  # emergency switch -> legacy
+    assert site_engine_config(_task(site_link_url="https://x/sub"), on) is None  # sub-link units -> legacy
+
+
+def test_worker_routes_site_to_engine_and_saves_rows(tmp_path, monkeypatch):
+    import gzip
+    import json
+
+    import httpx
+
+    from worker_core import scraper_adapter
+    from worker_core.config import WorkerSettings
+    from worker_core.ingest_client import IngestClient
+
+    write(tmp_path, "site_configs/keyword/site.toml", BASIC)  # no legacy script file exists at all
+    frame = pd.DataFrame([{"URL": "https://example.com/lot/1", "Item_Name": "Steel Pipe"}])
+    seen = {}
+
+    def fake_engine(config, task, rules, heartbeat_fn=None):
+        seen["site"] = config.name
+        return 1, frame
+
+    monkeypatch.setattr(scraper_adapter, "run_site_engine", fake_engine)
+    uploaded = []
+
+    def handler(request):
+        body = json.loads(gzip.decompress(request.content).decode("utf-8"))
+        uploaded.append(body)
+        n = len(body["lots"])
+        return httpx.Response(200, json={"run_id": body["run_id"], "batch_seq": body["batch_seq"],
+                                         "received_count": n, "upserted_count": n})
+
+    settings = WorkerSettings(_env_file=None, worker_root_dir=tmp_path)
+    client = httpx.Client(base_url="http://master.local", transport=httpx.MockTransport(handler))
+    with IngestClient("http://master.local", client=client) as ingest:
+        stats = scraper_adapter.execute_scrape_unit_with_adapter(_task(), settings, ingest)
+
+    assert seen["site"] == "site"
+    assert stats.raw_count == 1 and stats.inserted_count == 1
+    assert uploaded[0]["lots"][0]["url"] == "https://example.com/lot/1"

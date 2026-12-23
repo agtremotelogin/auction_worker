@@ -14,6 +14,7 @@ from typing import Any, Callable
 
 import pandas as pd
 
+from site_engine import EngineServices, SiteConfig, SiteRunner, find_site_config
 from worker_core import worker_filters
 from worker_core.config import WorkerSettings
 from worker_core.contracts import FilterRuleSet, ScrapeUnitTask
@@ -213,16 +214,50 @@ def apply_post_scrape_filters(
     return worker_filters.filterdataPosiNegiword(df, cols, task.keyword, rules.negative_positive)
 
 
+def site_engine_config(task: ScrapeUnitTask, settings: WorkerSettings) -> "SiteConfig | None":
+    """Settings for the site engine, or None to run the legacy script.
+
+    Sub-link units (`site_link_url`, legacy multiAuctionLink) always use the legacy script.
+    """
+    if not settings.site_engine_enabled or task.site_link_url:
+        return None
+    root = settings.site_configs_dir or settings.worker_root_dir / "site_configs"
+    return find_site_config(root, task.script_folder, task.script_name)
+
+
+def run_site_engine(
+    config: "SiteConfig",
+    task: ScrapeUnitTask,
+    neg_pos_rules: dict[str, tuple[list[str], list[str]]],
+    heartbeat_fn: Callable[[str], None] | None = None,
+) -> tuple[int, pd.DataFrame]:
+    """Run the site engine with the worker's services; same return shape as a legacy script."""
+    from selenium import webdriver
+
+    services = EngineServices(
+        new_driver=lambda: webdriver.Chrome(),  # the compat factory: tracked, headless setting, cleanup
+        prefilter=lambda df, cols, kw: worker_filters.filterdataframe(df, cols, kw, neg_pos_rules),
+        is_seen=lambda url: worker_filters.uniqueLotNo(url) == "Available",
+        save_image=worker_filters.saveImageInFolder,
+        pulse=heartbeat_fn,
+    )
+    result = SiteRunner(config, services, site_name=task.site_name).run(task.keyword)
+    return result.raw_count, result.frame
+
+
 def execute_scrape_unit_with_adapter(
     task: ScrapeUnitTask,
     settings: WorkerSettings,
     ingest_client: IngestClient,
     heartbeat_fn: Callable[[str], None] | None = None,
 ) -> ScrapeExecutionStats:
-    """Run one ScrapeUnitTask via the compatibility adapter and flush results to Master API."""
+    """Run one ScrapeUnitTask (site engine or legacy script) and flush results to Master API."""
     install_runtime_shims(settings)
-    folder = settings.worker_root_dir / task.script_folder
-    _mod, fn = load_scraper_callable(folder, task.script_name)
+    engine_config = site_engine_config(task, settings)
+    fn = None
+    if engine_config is None:
+        folder = settings.worker_root_dir / task.script_folder
+        _mod, fn = load_scraper_callable(folder, task.script_name)
 
     rules = task.filter_rules or FilterRuleSet()
     flusher = BatchFlusher(
@@ -240,7 +275,10 @@ def execute_scrape_unit_with_adapter(
     capture = make_failure_capture(settings, task.site_name, task.keyword)
     with driver_execution_scope(heartbeat_fn=heartbeat_fn, failure_capture=capture) as driver_state:
         with worker_filters.filter_runtime_scope(url_checker=ingest_client):
-            raw_count, raw_df = invoke_scraper_callable(fn, task, rules.negative_positive)
+            if engine_config is not None:
+                raw_count, raw_df = run_site_engine(engine_config, task, rules.negative_positive, heartbeat_fn)
+            else:
+                raw_count, raw_df = invoke_scraper_callable(fn, task, rules.negative_positive)
             filtered_df = apply_post_scrape_filters(raw_df, task)
             if not filtered_df.empty:
                 flusher.add_dataframe(filtered_df, raw_total_for_unit=raw_count)

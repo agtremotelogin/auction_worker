@@ -49,6 +49,12 @@ class WorkerSettings(BaseSettings):
     failure_capture_dir: Path | None = None
     failure_capture_days: int = Field(default=7, ge=0)
 
+    # Site engine: a site with a settings file in <site_configs_dir>/<keyword|alldata>/<script>.toml
+    # is scraped by the engine instead of its legacy script. Default <worker_root_dir>/site_configs.
+    # SITE_ENGINE_ENABLED=false = always use the legacy scripts (emergency switch).
+    site_configs_dir: Path | None = None
+    site_engine_enabled: bool = True
+
     # Per-VM rotating worker logs (defaults to <worker_root_dir>/logs)
     worker_log_dir: Path | None = None
     worker_log_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0)

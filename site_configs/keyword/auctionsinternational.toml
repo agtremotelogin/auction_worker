@@ -1,0 +1,37 @@
+# Auctions International. Replaces Scripts/auctionsinternational.py (broken since the site's
+# 2026 redesign: new "AI" search box, welcome popup, new cards, countdown instead of an end date).
+
+start_url = "https://www.auctionsinternational.com/"
+
+[search]
+box = "css:input[placeholder='Search powered by AI']"
+submit = "xpath://button[normalize-space()='Search Items']"
+
+[page]
+items = "css:div.aucbox"
+no_results = "text:No results were found"
+popups = ["xpath://button[normalize-space()='Got it!']"]   # one-time "AI search" welcome dialog
+
+[fields]
+URL = { find = "css:li.gridbox-item-title a @href", required = true }
+Item_Name = { find = "css:li.gridbox-item-title b", required = true }
+Img_URL = "css:a.pic img @src"
+Lot_No = { find = "css:div.top-header b", regex = '#\s*(\S+)' }              # "Lot # 0002" -> 0002
+# "Time Remaining: 13D, 6H, 42M" -> end date
+AuctionDate = { find = "xpath://li[contains(., 'Time Remaining')]//span[contains(@class, 'notranslate')]", hook = "countdown_to_date" }
+Location = "css:a.item-address"
+Auctioneer = { value = "auctionsinternational" }
+Auction_Type = { value = "For Auction" }
+
+[paging]
+type = "next_click"
+next = "css:button.pagination-next"
+
+[detail]
+wait_for = "css:div[bind-html-unsafe='item.item_description']"
+
+[detail.fields]
+Description = ["css:div[bind-html-unsafe='item.item_description']", "css:div.tpl-fields"]
+
+[output]
+prefilter = ["Item_Name"]

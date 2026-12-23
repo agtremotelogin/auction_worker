@@ -1,0 +1,36 @@
+# Maxanet "/Public" auction platform  (bid.<company>.com/Public/, images on prod.maxanet.auction)
+# Sites on it: wisconsinsurplus, twinportsbid, obenaufauctionsonline, obermanauction, smccompany.
+#
+# A site file only sets what differs:   extends = "platforms/maxanet"
+#                                        base_url = "https://bid.<company>.com"
+#                                        [fields] Auctioneer = { value = "<name>" }
+
+start_url = "{base_url}/Public/"
+
+[search]
+box = "css:input#txtSearch"
+submit = "enter"
+
+[page]
+items = "css:div.bg-white.border.mt-2.px-1.py-3.d-flex.flex-wrap"
+no_results = "text:No Data Available"
+
+[fields]
+URL = { find = "css:a.watchlist-item-inner @href", required = true }
+Item_Name = { find = "css:a[class='text-body']", required = true }
+Img_URL = "css:a.watchlist-item-inner img @src"
+Lot_No = { find = "css:span.linkbuttons", regex = '-\s*(\S+)' }          # "Lot - 63447" -> 63447
+# "Ends : Thu Dec 31 2026 10:32 PM" -> 12/31/2026 (legacy twinportsbid used the start date)
+AuctionDate = { find = "xpath://p[contains(., 'Ends')]/span[contains(@class, 'local-date-time')]", regex = '([A-Z][a-z]+ \d{1,2} \d{4})', date = ["%b %d %Y", "%B %d %Y"] }
+Auction_Type = { value = "For Auction" }
+
+[paging]
+type = "next_click"
+next = "link:Next"
+
+[detail.fields]
+Description = "css:div#Description-tab-1"
+Location = ["css:a[title='Click here for Map']", "xpath://span[contains(text(), 'Site Location')]/.."]
+
+[output]
+prefilter = ["Item_Name"]

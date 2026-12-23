@@ -1,0 +1,32 @@
+# Auction Resource (auctionresource.com). Replaces Scripts/auctionresource.py.
+# Differences from the legacy script (bug fixes):
+#   - Lot_No is the lot id (legacy took the auction id, so lots of one auction collided)
+#   - Auctioneer/Location are read from each card (legacy copied the first card's into every row)
+
+start_url = "https://auctionresource.com/"
+
+[search]
+box = "css:input.search-input-custom"
+submit = "enter"
+
+[page]
+items = "css:div.lot-result-grid-wrapper"
+no_results = "text:No Auction, Auctioneer or Auction Catalog Matches Found"
+
+[fields]
+URL = { find = "css:h3 a @href", required = true }
+Item_Name = { find = "css:h3 a", required = true }
+Description = { from = "Item_Name" }                       # the site has no separate description
+Img_URL = "css:img.img-responsive @src"
+Lot_No = { from = "URL", regex = '/auctions/\d+/[^/]+/(\d+)' }
+AuctionDate = { find = "css:div.font-size-24", hook = "month_day_to_date" }   # "December 29" -> 12/29/2026
+Auctioneer = "css:div.auctioneer-name-location-wrapper"
+Location = "css:div.auctioneer-name-location-wrapper"
+Auction_Type = { value = "For Auction" }
+
+[paging]
+type = "next_click"
+next = "link:Next"
+
+[output]
+prefilter = ["Item_Name", "Description"]
