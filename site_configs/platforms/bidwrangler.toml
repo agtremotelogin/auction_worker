@@ -1,0 +1,24 @@
+# BidWrangler-hosted dealer sites (search box name="keywords", results under /search/<base64>,
+# lot pages /auctions/detail/bw<auction>?search_item=<id>, location link a#bw_location).
+# Sites on it: bidauctionmasters, hansenauctiongroup, bid2buy, chrishillsethenterprises.
+# A site file sets start_url, [page] items (card boxes differ) and its date/description fields.
+
+[search]
+box = "css:input[name='keywords']"          # Enter submits
+
+[page]
+no_results = "text:returned no results"     # "Your search ... returned no results."
+
+[fields]
+URL = { find = "css:h2 a @href", required = true }
+Item_Name = { find = "css:h2 a", required = true }
+Lot_No = { from = "URL", regex = 'search_item=(\d+)' }       # as legacy: the item id
+Img_URL = "css:img.lazyOwl @src"
+Auction_Type = { value = "For Auction" }
+
+[paging]
+type = "next_click"
+next = ["xpath://a[normalize-space()='>']", "css:a[title='Next page']"]
+
+[detail.fields]
+Location = "css:a#bw_location"

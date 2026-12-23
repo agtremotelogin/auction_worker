@@ -1,0 +1,18 @@
+# Chris Hillseth Enterprises - BidWrangler dealer inventory (items for sale, not auctions).
+# Replaces Scripts/chrishillsethenterprises.py. Legacy put a price text into AuctionDate; there is
+# no date for inventory items, so AuctionDate stays empty. No location on item pages.
+extends = "platforms/bidwrangler"
+start_url = "https://www.chrishillsethenterprises.com/buy-equipment/current-inventory"
+
+[page]
+items = "xpath://div[contains(@class, 'col-lg-4')][.//div[contains(@class, 'callout-card-content')]]"
+
+[fields]
+URL = { find = "css:div.callout-card-content h2 a @href", required = true }
+Item_Name = { find = "css:div.callout-card-content h2 a", required = true }
+Lot_No = { from = "URL", regex = '/item/(\S+)' }            # as legacy: "bw5155045"
+Auction_Type = { value = "For Sale" }                       # as legacy
+Auctioneer = { value = "chrishillsethenterprises" }
+
+[detail.fields]
+Description = "css:div#tab_auction_description"

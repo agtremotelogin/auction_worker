@@ -1,0 +1,12 @@
+# Bid-2-Buy - BidWrangler platform. Replaces Scripts/bid2buy.py.
+extends = "platforms/bidwrangler"
+start_url = "https://www.bid-2-buy.com/"
+
+[page]
+items = "xpath://div[contains(@class, 'blog-medium')][.//h2/a]"
+
+[fields]
+Description = { from = "Item_Name" }                       # as legacy: cards have no description
+# "Tuesday, January 5, 2027 (End)" -> 01/05/2027
+AuctionDate = { find = "css:ul.blog-info strong", regex = '([A-Z][a-z]+ \d{1,2}, \d{4})', date = ["%B %d, %Y", "%b %d, %Y"] }
+Auctioneer = { value = "bid2buy" }

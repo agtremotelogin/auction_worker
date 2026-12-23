@@ -1,0 +1,12 @@
+# Auction Masters - BidWrangler platform. Replaces Scripts/bidauctionmasters.py.
+extends = "platforms/bidwrangler"
+start_url = "https://www.auctionmasters.com/"
+
+[page]
+items = "xpath://div[contains(@class, 'col-lg-4')][.//h2/a]"
+
+[fields]
+Description = "css:div.margin-bottom-10"
+# "Dec 28 @ 1:24pm CST (End)" (no year; legacy added this year) -> 12/28/2026, next year if already past
+AuctionDate = { find = "xpath://li[contains(., '(End)')]", hook = "month_day_to_date" }
+Auctioneer = { value = "bidauctionmasters" }

@@ -1,0 +1,15 @@
+# Hansen Auction Group - BidWrangler platform. Replaces Scripts/hansenauctiongroup.py
+# (its search page /auctions/search was removed; searching from the home page still works).
+extends = "platforms/bidwrangler"
+start_url = "https://www.hansenauctiongroup.com/"
+
+[page]
+items = "xpath://div[contains(@class, 'margin-bottom-40') and contains(@class, 'row')][.//h2/a]"
+
+[fields]
+Description = "css:div.margin-bottom-10"
+Auctioneer = { value = "hansenauctiongroup" }
+
+[detail.fields]
+# Cards have no date; the auction text says "Online Only Auction Ending Monday, December 28, 2026 ..."
+AuctionDate = { find = "css:div#tab_auction_description", regex = 'Ending\s+\w+,\s+([A-Z][a-z]+ \d{1,2}, \d{4})', date = ["%B %d, %Y", "%b %d, %Y"] }
