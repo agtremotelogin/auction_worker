@@ -1,5 +1,6 @@
 # Maxanet "/Public" auction platform  (bid.<company>.com/Public/, images on prod.maxanet.auction)
-# Sites on it: wisconsinsurplus, twinportsbid, obenaufauctionsonline, obermanauction, smccompany.
+# Sites on it: wisconsinsurplus, twinportsbid, obenaufauctionsonline, smccompany.
+# (obermanauction was on it too; its address no longer exists - 2026-12-23.)
 #
 # A site file only sets what differs:   extends = "platforms/maxanet"
 #                                        base_url = "https://bid.<company>.com"

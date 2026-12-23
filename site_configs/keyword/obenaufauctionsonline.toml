@@ -1,0 +1,17 @@
+# Obenauf Auctions - Maxanet platform. Replaces Scripts/obenaufauctionsonline.py.
+# Differences from the template: lot cards show no title (empty title link), only the lot number
+# ("100.006"). The text is on the lot page, so Item_Name comes from the description there.
+# Legacy saved the lot number as Item_Name. No location on the lot page (Location stays empty).
+extends = "platforms/maxanet"
+base_url = "https://bid.obenaufauctionsonline.com"
+
+[fields]
+Item_Name = { find = "css:h6.auction-Itemlist-Title a", required = false }   # empty today; used if it appears
+Lot_No = { find = "css:span.linkbuttons", regex = '(\S+)' }                  # "100.006"
+Auctioneer = { value = "obenaufauctionsonline" }
+
+[detail.fields]
+Item_Name = { find = "css:div#Description-tab-1", hook = "first_line" }
+
+[output]
+prefilter = []   # titles are only known after opening each lot; the worker's keyword filter still runs at the end

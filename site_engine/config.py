@@ -64,7 +64,7 @@ class PageSpec:
 @dataclass(frozen=True)
 class PagingSpec:
     type: str = "none"
-    next: tuple[Locator, ...] = ()  # next_click
+    next: tuple[Locator, ...] = ()  # next_click; page_links: optional, with {page}
     url: str | None = None  # url_param: "{start_url}&page={page}"
     first_page: int = 1  # url_param / page_links: number of the first page
     button: Locator | None = None  # load_more

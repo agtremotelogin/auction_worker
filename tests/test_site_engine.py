@@ -405,3 +405,36 @@ def test_worker_routes_site_to_engine_and_saves_rows(tmp_path, monkeypatch):
     assert seen["site"] == "site"
     assert stats.raw_count == 1 and stats.inserted_count == 1
     assert uploaded[0]["lots"][0]["url"] == "https://example.com/lot/1"
+
+
+def test_legacy_quoting_leaves_no_empty_quotes():
+    from site_engine.engine import _legacy_quoted
+
+    assert _legacy_quoted("Steel Pipe!") == '"Steel Pipe"'
+    assert _legacy_quoted("*******") == ""
+    assert _legacy_quoted("N/A") == "N/A"
+    assert _legacy_quoted("") == ""
+
+
+def test_page_links_can_click_numbered_buttons(tmp_path):
+    from site_engine.paging import PagingContext, advance
+
+    body = BASIC.replace('type = "next_click"\n    next = "link:Next"',
+                         'type = "page_links"\n    next = "xpath://button[normalize-space()=\'{page}\']"')
+    config = load(tmp_path, body)
+    clicked = []
+
+    class Pager:
+        def signature(self, items):
+            return str(len(clicked))
+
+        def click(self, loc, skip_disabled=False):
+            clicked.append(loc.value)
+            return loc.value == "//button[normalize-space()='2']"
+
+        def wait_until(self, condition, seconds):
+            return condition()
+
+    ctx = PagingContext(Pager(), config, page_no=1, start_url="", results_url="", keyword="")
+    assert advance(ctx) is True
+    assert clicked[0] == "//button[normalize-space()='2']"

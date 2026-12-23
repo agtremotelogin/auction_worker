@@ -1,0 +1,14 @@
+# O'Brien Auctioneers - AuctionWorx platform (gallery theme). Replaces Scripts/auctionbyobrien.py.
+extends = "platforms/auctionworx"
+base_url = "https://online.auctionsbyobrien.com"
+
+[page]
+items = "css:div.galleryUnit"
+
+[fields]
+URL = { find = "css:h2.galleryTitle a @href", required = true }
+# The title link also holds "Lot 1  0 Bid(s)"; the image alt text is the clean title.
+Item_Name = { find = ["css:div.galleryImage img @alt", "css:h2.galleryTitle a"], required = true }
+Lot_No = { find = "css:h2.galleryTitle span.small", regex = 'Lot\s+(\S+)' }   # "Lot 1" -> 1
+Img_URL = "css:div.galleryImage img @src"
+Auctioneer = { value = "auctionbyobrien" }

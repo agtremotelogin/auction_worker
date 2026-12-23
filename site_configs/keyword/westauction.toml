@@ -1,0 +1,30 @@
+# West Auctions. Replaces Scripts/westauction.py (broken: the site was rebuilt in 2026 - new search,
+# cards without dates; the old search box and "Next Page" link are gone).
+# Results: /search/<keyword>, 24 cards per page; pages are "1", "2" buttons (the address doesn't change).
+start_url = "https://www.westauction.com/search/{keyword}?status=published&status=bidding"
+
+[page]
+items = "xpath://li[.//a[starts-with(@href, '/lots/')]]"
+no_results = "text:Nothing Here Yet"
+settle_seconds = 2
+
+[fields]
+URL = { find = "css:a[href^='/lots/'] @href", required = true }
+Item_Name = { find = "css:div.font-semibold", required = true }
+Lot_No = { find = "xpath://span[contains(., 'Lot #')]", regex = '#\s*(\S+)' }     # "Lot # 265" -> 265
+Img_URL = "css:img @src"
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "westauction" }
+
+[paging]
+type = "page_links"
+next = "xpath://button[normalize-space()='{page}']"
+
+[detail]
+wait_for = "xpath://span[normalize-space()='Closing Begins']"
+
+[detail.fields]
+Description = ["css:div[class*='description']", "css:meta[name='description'] @content"]
+Location = "xpath://span[normalize-space()='Location']/following-sibling::div"          # "Huntington Beach, CA 92647"
+# "Closing Begins: Thu, 1/7/27" -> 01/07/2027 (legacy used the start date)
+AuctionDate = { find = "xpath://span[normalize-space()='Closing Begins']/following-sibling::div//span[contains(@class, 'font-medium')]", regex = '(\d{1,2}/\d{1,2}/\d{2,4})', date = ["%m/%d/%y", "%m/%d/%Y"] }

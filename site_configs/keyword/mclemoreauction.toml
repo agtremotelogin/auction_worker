@@ -1,0 +1,29 @@
+# McLemore Auction Company. Replaces Scripts/mclemoreauction.py (broken: the site moved to a new system
+# in 2026; the old search box and lot table are gone).
+# Search shows open lots as table rows grouped by auction. No pages: it lists the best 100 matches
+# ("Narrow your search to see the rest"), so a keyword with more than 100 open lots is cut at 100.
+start_url = "https://www.mclemoreauction.com/"
+
+[search]
+box = "css:input[placeholder='Search open and past lots']"   # Enter submits
+
+[page]
+items = "css:tr.lot-row"
+no_results = "text:No lots match"
+
+[fields]
+URL = { find = "css:td.lot-title a @href", required = true }
+Item_Name = { find = "css:td.lot-title a", required = true }
+Lot_No = "css:td.lot-no"                                      # "0054"
+Img_URL = "css:td.lot-photo img @src"
+# <time datetime="2026-12-24T01:07:00Z"> -> 12/24/2026
+AuctionDate = { find = "css:td.lot-closes time @datetime", regex = '(\d{4}-\d{2}-\d{2})', date = ["%Y-%m-%d"] }
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "mclemoreauction" }
+
+[paging]
+type = "none"
+
+[detail.fields]
+Description = { find = "css:div#lot-description", regex = '^(?:Description\s*)?(.*)$' }
+Location = "css:a.map-link"

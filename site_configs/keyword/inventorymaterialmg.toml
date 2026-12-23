@@ -1,0 +1,11 @@
+# Material Management Resources (MMRD) - "aucbox" platform. Replaces Scripts/inventorymaterialmg.py
+# (broken: the site left its old /items/page/N layout; the search box and lot table are gone).
+# Few lots online (1-2 per search in Dec 2026), so paging is not yet seen on this site.
+extends = "platforms/aucbox"
+start_url = "https://inventory.materialmg.com/"
+
+[search]
+box = "css:input[placeholder^='Search by keyword']"       # Enter submits
+
+[fields]
+Auctioneer = { value = "MMRD" }                            # as legacy

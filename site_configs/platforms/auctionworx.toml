@@ -1,0 +1,26 @@
+# AuctionWorx (RainWorx) auction platform  (/Browse?FullTextQuery=..., /Event/LotDetails/<id>/...)
+# Sites on it: biddergy, auctionbyobrien.  (municibid left it in 2026 - own file.)
+#
+# Shared: search by address, page by address, end date, no-results text, lot description.
+# Each theme draws lot cards differently (list rows vs gallery tiles), so a site file sets
+# [page] items and its card [fields] (URL, Item_Name, Lot_No, Img_URL) plus Auctioneer.
+
+start_url = "{base_url}/Browse?FullTextQuery={keyword}"
+
+[page]
+items = "css:section.listing-row"      # list theme; gallery themes override
+no_results = "text:Sorry, there were no results for your search."
+
+[fields]
+# <span data-epoch="ending" data-action-time="12/24/2026 00:32:00"> -> 12/24/2026
+AuctionDate = { find = "css:span[data-epoch='ending'] @data-action-time", regex = '(\d{1,2}/\d{1,2}/\d{4})', date = ["%m/%d/%Y"] }
+Auction_Type = { value = "For Auction" }
+
+[paging]
+type = "url_param"
+url = "{results_url}&page={page}"      # page 1 is page=0
+first_page = 0
+
+[detail.fields]
+# Themes use different boxes; the leading "Item Description" heading is dropped.
+Description = { find = ["css:div.auction-description", "css:div.detail__sectionBody.description", "css:div.panel-body.description"], regex = '^(?:Item Description\s*)?(.*)$' }

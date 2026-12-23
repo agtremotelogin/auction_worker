@@ -1,0 +1,7 @@
+# SMC Company - Maxanet platform. Replaces Scripts/smccompany.py.
+# Checked 2026-12-23: both open auctions had 0 items, so only the "no results" path is verified so far.
+extends = "platforms/maxanet"
+base_url = "https://bid.smccompany.com"
+
+[fields]
+Auctioneer = { value = "smccompany" }

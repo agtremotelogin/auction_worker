@@ -1,0 +1,26 @@
+# Municibid - government surplus. Replaces Scripts/municibid.py.
+# The site moved off AuctionWorx in 2026 (new /browse?search= pages), so the legacy script no longer works.
+start_url = "https://municibid.com/browse?search={keyword}"
+
+[page]
+items = "css:article.listing-row"
+no_results = "text:No listings found."
+
+[fields]
+URL = { find = "css:h3.listing-row__title a @href", required = true }
+Item_Name = { find = "css:h3.listing-row__title a", required = true }
+Lot_No = { from = "URL", regex = '/listing/(\d+)' }                       # as legacy: the listing id
+Img_URL = "css:img.listing-row__photo @src"
+Location = "css:p.listing-row__where span"                                 # "Ossipee, NH"
+Auctioneer = "css:a.listing-row__agency"                                   # the selling agency (as legacy)
+AuctionDate = { find = "css:span.listing-row__ends-words", hook = "countdown_to_date" }   # "2 Hours, 1 Minute"
+Auction_Type = { value = "For Auction" }
+
+[paging]
+type = "url_param"
+url = "{results_url}&page={page}"      # page 1 is page=0
+first_page = 0
+
+[detail.fields]
+# Several boxes share the "listing-prose" style (terms, payment); take the one under "Item Description".
+Description = "xpath://h2[contains(., 'Item Description')]/following-sibling::div[contains(@class, 'listing-prose')]"

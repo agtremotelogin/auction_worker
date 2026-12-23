@@ -6,7 +6,7 @@ The engine stops when advance returns False, or when `paging.max_pages` is reach
     none        one page only
     next_click  click a "Next" button/link until it is gone or disabled
     url_param   open the next URL: paging.url with {page} (also {results_url}, {start_url}, {keyword})
-    page_links  click the link with the next page number ("2", "3", ...)
+    page_links  click the next page number: link "2", "3", ... or paging.next with {page}
     load_more   click a "Load more" button; new cards are added to the same page
     scroll      scroll down; new cards are added to the same page
 """
@@ -80,10 +80,18 @@ def _url_param(ctx: PagingContext) -> bool:
 
 
 def _page_links(ctx: PagingContext) -> bool:
+    """Click the control for the next page number: a link "2", "3", ... by default, or
+    paging.next with {page} filled in (e.g. "xpath://button[normalize-space()='{page}']")."""
     before = ctx.browser.signature(ctx.config.page.items)
-    link = Locator(kind="link", value=str(ctx.page_no + 1))
-    if not ctx.browser.wait_until(lambda: ctx.browser.click(link, skip_disabled=True), _FIND_NEXT_SECONDS):
-        log.info("no link to page %d; page %d is the last page", ctx.page_no + 1, ctx.page_no)
+    number = str(ctx.page_no + 1)
+    targets = [Locator(loc.kind, loc.value.replace("{page}", number), loc.attr) for loc in ctx.config.paging.next] \
+        or [Locator(kind="link", value=number)]
+
+    def click_number() -> bool:
+        return any(ctx.browser.click(loc, skip_disabled=True) for loc in targets)
+
+    if not ctx.browser.wait_until(click_number, _FIND_NEXT_SECONDS):
+        log.info("no control for page %s; page %d is the last page", number, ctx.page_no)
         return False
     return _wait_for_change(ctx, before, f"after clicking page {ctx.page_no + 1}")
 

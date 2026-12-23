@@ -15,7 +15,7 @@ import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
-from urllib.parse import quote_plus
+from urllib.parse import quote
 
 import pandas as pd
 
@@ -117,7 +117,7 @@ class SiteRunner:
     # ---- listing pages ----------------------------------------------------------------------
     def _collect(self, keyword: str) -> list[dict[str, str]]:
         cfg, b = self.config, self.browser
-        encoded = quote_plus(keyword)
+        encoded = quote(keyword, safe="")  # "hand truck" -> hand%20truck: valid in paths and queries
         start_url = cfg.start_url.replace("{keyword}", encoded)
 
         b.open(start_url)
@@ -322,4 +322,5 @@ def _legacy_quoted(value: Any) -> Any:
     text = str(value)
     if not text or text == "N/A":
         return text
-    return f'"{_SPECIAL.sub("", text)}"'
+    cleaned = _SPECIAL.sub("", text).strip()
+    return f'"{cleaned}"' if cleaned.strip() else ""  # only special characters (e.g. "*******") -> empty

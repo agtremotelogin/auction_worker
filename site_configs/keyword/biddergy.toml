@@ -1,0 +1,14 @@
+# Biddergy - AuctionWorx platform (list theme). Replaces Scripts/biddergy.py.
+# Legacy saved the "Starts In 0 Days 00:54:57" countdown as AuctionDate; now the real end date.
+extends = "platforms/auctionworx"
+base_url = "https://www.biddergy.com"
+
+[fields]
+URL = { find = "css:h1.title a @href", required = true }
+Item_Name = { find = "css:h1.title a", required = true }        # "Lot 971200 - Electric Car/Truck Jack" (as legacy)
+Lot_No = { from = "Item_Name", regex = 'Lot\s+(\S+)' }          # 971200
+Img_URL = "css:div.img-container img @src"
+Auctioneer = { value = "biddergy" }
+
+[detail.fields]
+Location = "css:p.title-display"                                 # first line: the address

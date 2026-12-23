@@ -1,0 +1,28 @@
+# "aucbox" auction platform (AngularJS gallery: div.aucbox cards, "Lot # 0001", "Time Remaining: 13D, 6H",
+# lot pages /auction/<slug>/item/<slug>/).  Sites on it: auctionsinternational, inventorymaterialmg.
+# Sites use different themes, so most card fields list two selectors (first one found wins).
+# A site file sets start_url, [search] box (+ submit/popups) and Auctioneer.
+
+[page]
+items = "css:div.aucbox"
+no_results = "text:No results were found"
+
+[fields]
+URL = { find = ["css:li.gridbox-item-title a @href", "css:a.pic.no_print @href"], required = true }
+Item_Name = { find = ["css:li.gridbox-item-title b", "css:b[ng-bind-html='::item.title']"], required = true }
+Img_URL = "css:a.pic img @src"
+Lot_No = { find = "css:div.top-header b", regex = '#\s*(\S+)' }              # "Lot # 0002" -> 0002
+# "Time Remaining: 13D, 6H, 42M" -> end date
+AuctionDate = { find = ["xpath://li[contains(., 'Time Remaining')]//span[contains(@class, 'notranslate')]", "xpath://li[contains(., 'Time Remaining')]/span[contains(@class, 'float-right')]"], hook = "countdown_to_date" }
+Location = { find = ["css:a.item-address", "xpath://li[contains(., 'Item Location')]/a"], regex = '^[,\s]*(.*)$' }   # ", KINGSPORT, TN" -> "KINGSPORT, TN"
+Auction_Type = { value = "For Auction" }
+
+[paging]
+type = "next_click"
+next = "css:button.pagination-next"
+
+[detail]
+wait_for = "css:div[bind-html-unsafe='item.item_description']"
+
+[detail.fields]
+Description = ["css:div[bind-html-unsafe='item.item_description']", "css:div.tpl-fields"]
