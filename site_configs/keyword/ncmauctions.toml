@@ -1,0 +1,6 @@
+# ncmauctions - "Global Auction Platform". Replaces Scripts/ncmauctions.py.
+extends = "platforms/globalauctionplatform"
+base_url = "https://bidonline.ncmauctions.co.uk"
+
+[fields]
+Auctioneer = { value = "ncmauctions" }          # as legacy

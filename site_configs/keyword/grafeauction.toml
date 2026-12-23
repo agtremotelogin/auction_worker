@@ -1,0 +1,23 @@
+# Grafe Auction. Replaces Scripts/grafeauction.py (the site was rebuilt; the old search box is gone).
+# /search?term= is a fuzzy search over past and present lots: it always shows up to 100 lots, on one
+# page, most of them "Sold". Only lots that are not sold are read ("Preview" = upcoming auction lot,
+# no badge = Buy Now offer). Lot pages have no end date for these, so AuctionDate stays empty.
+# Auction_Type "For Sale", as legacy.
+start_url = "https://www.grafeauction.com/search?term={keyword}"
+
+[page]
+items = "xpath://div[@data-slot='item'][not(.//div[@data-slot='badge'][normalize-space()='Sold'])]"
+# results are shown, but every one is sold
+no_results = "xpath://div[@data-slot='item-group'][div[@data-slot='item']][not(div[@data-slot='item'][not(.//div[@data-slot='badge'][normalize-space()='Sold'])])]"
+
+[fields]
+URL = { find = "css:div[data-slot='item-title'] a @href", required = true }
+Item_Name = { find = "css:div[data-slot='item-title'] a", required = true }   # the title is the full lot text
+Description = "css:div[data-slot='item-title'] a"
+Lot_No = { find = "css:div[data-slot='item-title'] a @href", regex = '/lot/([^/?#]+)' }   # ".../lot/38A"
+Img_URL = "css:img @src"
+Auction_Type = { value = "For Sale" }
+Auctioneer = { value = "grafeauction" }
+
+[paging]
+type = "none"

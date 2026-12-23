@@ -21,6 +21,7 @@ _BLOCK_TITLES = ("just a moment", "attention required", "access denied", "reques
                  "the request could not be satisfied", "403 forbidden", "security check",
                  "confirm you are human")
 _BLOCK_TEXTS = ("verify you are human", "confirm you are human", "performing security verification", "request blocked",
+                "the request is blocked",
                 "the request could not be satisfied", "checking your browser", "access denied")
 _POLL = 0.4
 
@@ -198,13 +199,30 @@ class SeleniumBrowser:
         elif not self.click(submit):
             raise SiteLayoutError(f"search button not found: {submit}")
 
-    def dismiss(self, popups: tuple[Locator, ...]) -> int:
-        """Click every popup/cookie button that is showing; return how many were clicked."""
+    def dismiss(self, popups: tuple[Locator, ...], frames: tuple[Locator, ...] = ()) -> int:
+        """Click every popup/cookie button that is showing; return how many were clicked.
+
+        `frames`: popups drawn inside a frame (e.g. a newsletter lightbox) are looked for there too.
+        """
         clicked = 0
         for loc in popups:
             if self.click(loc):
                 clicked += 1
                 log.debug("closed popup %s", loc)
+        for frame_loc in frames:
+            for frame in self.find_all(frame_loc):
+                try:
+                    if not frame.is_displayed():
+                        continue
+                    self.driver.switch_to.frame(frame)
+                    for loc in popups:
+                        if self.click(loc):
+                            clicked += 1
+                            log.debug("closed popup %s in frame %s", loc, frame_loc)
+                except Exception:  # noqa: BLE001 - the frame went away while we looked
+                    pass
+                finally:
+                    self.driver.switch_to.default_content()
         return clicked
 
     def scroll_to_bottom(self) -> None:

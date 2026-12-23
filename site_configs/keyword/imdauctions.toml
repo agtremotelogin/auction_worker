@@ -1,0 +1,29 @@
+# IMD Auctions (machinery from many auction houses). Replaces Scripts/imdauctions.py.
+# The site was redesigned: search is now /machinery?q=, 96 cards per page. The search also
+# matches descriptions. Auction end date and full description come from the lot page.
+start_url = "https://imdauctions.com/machinery?q={keyword}&perPage=96"
+
+[page]
+items = "css:div.machinery-grid-container > div"
+no_results = "text:No machinery found"
+
+[fields]
+URL = { find = "css:h3 a @href", required = true }
+Item_Name = { find = "css:h3 a", required = true }
+Img_URL = "css:img @src"
+Lot_No = { find = "xpath:.//p[starts-with(normalize-space(),'Lot #')]", regex = '#\s*(\S+)' }   # "Lot #198"
+Description = "css:p.line-clamp-1"
+Auctioneer = "css:span.truncate"                                                               # "Hahn Auctioneers, Inc."
+Auction_Type = { value = "For Auction" }
+
+[paging]
+type = "next_click"
+next = "css:a[title='Next']"
+
+[detail]
+wait_for = "css:h1"
+
+[detail.fields]
+Description = "css:div.machine-description"
+# "Auction Ends: Jan 13, 2027, 9:00 AM"
+AuctionDate = { find = "xpath://p[contains(normalize-space(),'Auction Ends:')]", regex = 'Ends:\s*([A-Za-z]+ \d{1,2}, \d{4})', date = ["%b %d, %Y", "%B %d, %Y"] }

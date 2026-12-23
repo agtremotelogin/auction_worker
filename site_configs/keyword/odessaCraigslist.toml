@@ -1,0 +1,28 @@
+# Craigslist, Odessa TX area, "for sale". Replaces Scripts/odessaCraigslist.py.
+# Search by address (odessa.craigslist.org now redirects here). All results load on one page.
+# Posts are not auctions: Auction_Type "For Sale" and AuctionDate = date posted (from the post
+# page), as legacy. The card date ("13/12") follows the browser language, so it is not used.
+start_url = "https://www.craigslist.org/search/area/odessa?cat=sss&query={keyword}"
+
+[page]
+items = "css:div.cl-search-result"
+no_results = "css:div.no-results"                               # "no results found"
+
+[fields]
+URL = { find = "css:a.posting-title @href", required = true }
+Lot_No = "xpath:self::div @data-pid"                            # post id, as legacy
+Item_Name = { find = "css:a.posting-title span.label", required = true }
+Location = "css:span.result-location"                           # "Monahans"
+Img_URL = "css:div.cl-gallery:not(.empty) img @src"            # posts without a picture show a placeholder
+Auction_Type = { value = "For Sale" }
+Auctioneer = { value = "odessa.craigslist" }
+
+[paging]
+type = "none"
+
+[detail]
+wait_for = "css:#postingbody"
+
+[detail.fields]
+Description = "css:#postingbody"
+AuctionDate = { find = "css:time.date.timeago @datetime", regex = '^(\d{4}-\d{2}-\d{2})', date = ["%Y-%m-%d"] }   # first = posted

@@ -1,0 +1,33 @@
+# Surplex (EU industrial auctions). Replaces Scripts/surplex.py (site redesigned; old selectors gone).
+# Search by address, 48 lots per page. The search is fuzzy (even nonsense words find lots); the
+# keyword filter after reading removes those. Selectors use the site's data-cy test markers.
+start_url = "https://www.surplex.com/en/search?searchTerm={keyword}"
+
+[page]
+# End times are filled in by the page's script some seconds after the cards (empty placeholders
+# first). A card counts only once its end time is there; if the script never runs (seen when the
+# site throttles), the job fails and the worker retries it, instead of saving rows without dates.
+wait_seconds = 30
+items = "css:li[data-lot-id] div[data-cy='lot-card']:has(span[data-cy='end-time-text'])"
+no_results = "xpath://h1[contains(.,'results found')][starts-with(normalize-space(),'0 ')]"   # "0 results found for ..."
+# no cookie click needed: pages load by address, nothing to click
+
+[fields]
+URL = { find = "css:a[data-cy='title-link'] @href", required = true }
+Item_Name = { find = "css:a[data-cy='title-link']", required = true }
+Description = "css:a[data-cy='title-link']"                   # as legacy
+Lot_No = "css:p[data-cy='display-id-text']"                    # "A1-47402-1163"
+Location = "css:div[data-cy='location-text']"                  # "Balkbrug, NL"
+Img_URL = "css:img[data-cy='image'] @src"
+# end time: "20 Jan at 20:47", "02:45:28" (left today), "Monday at 13:00"; "Opens 28 Dec 13:00" = not started
+_on_date = { find = "css:span[data-cy='end-time-text']", hook = "month_day_to_date" }
+_time_left = { find = "css:span[data-cy='end-time-text']", hook = "countdown_to_date" }
+_weekday = { find = "css:span[data-cy='end-time-text']", hook = "weekday_to_date" }
+AuctionDate = { from = ["_on_date", "_time_left", "_weekday"] }
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "Surplex" }
+
+[paging]
+type = "url_param"
+url = "https://www.surplex.com/en/search?searchTerm={keyword}&page={page}"
+wait_seconds = 30                                              # same slow end times on every page

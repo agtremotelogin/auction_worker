@@ -1,0 +1,34 @@
+# Taylor & Martin (trucks and trailers). Replaces Scripts/taylorandmartin.py.
+# The equipment search now sends you to /live-auctions?searchText=; 48 per page by address.
+# The card's "Lot #" is always 0, so Lot_No is the site's item id. Location and sale date
+# come from the lot page, as legacy.
+start_url = "https://www.taylorandmartin.com/live-auctions?searchText={keyword}&pageNumber=1&ItemCount=48"
+
+[page]
+items = "css:div.equipment-list div.equipment"
+no_results = "xpath://span[@id='result-count'][normalize-space()='0']"   # "Search results: 0"
+popups = ["css:button.tm-accept-btn"]                                     # privacy notice
+
+[fields]
+URL = { find = "css:div.equipment-body h3 a @href", required = true }
+Item_Name = { find = "css:div.equipment-body h3 a", required = true }     # "2016 FORD F-550"
+Description = "css:div.equipment-body"                                    # name, type ("Conventional Straight Truck"), specs
+Lot_No = "xpath:self::div @data-item-id"
+Img_URL = "css:div.equipment-header img @src"
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "taylorandmartin" }
+
+[paging]
+type = "url_param"
+url = "https://www.taylorandmartin.com/live-auctions?searchText={keyword}&pageNumber={page}&ItemCount=48"
+
+[detail]
+wait_for = "css:dl.details"
+
+[detail.fields]
+Location = "xpath://dt[normalize-space()='Location']/following-sibling::dd[1]"      # "SOUTH SIOUX CITY, NE"
+AuctionDate = { find = "xpath://dt[normalize-space()='Date']/following-sibling::dd[1]", date = ["%m/%d/%Y"] }
+
+[output]
+# names are like "2016 FORD F-550": the type ("Truck") is only in the description
+prefilter = ["Item_Name", "Description"]

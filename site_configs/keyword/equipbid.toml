@@ -1,0 +1,24 @@
+# Equip-Bid (many sellers). Replaces Scripts/equipbid.py (the site moved to new software in Dec 2026;
+# the old search address now shows "404").
+start_url = "https://www.equip-bid.com/item?searchText={keyword}&sorting=2"
+
+[page]
+items = "css:div[id^='itemCard-']"
+no_results = "text:No items match your search"
+
+[fields]
+URL = { find = "css:a.hover-underline @href", required = true }
+Item_Name = { find = "css:a.hover-underline h5", required = true }
+Lot_No = { find = "xpath://p[starts-with(normalize-space(), '#')]", regex = '#\s*(\S+)' }            # "#1849"
+Img_URL = "css:a.card-image img @src"
+Location = "xpath://div[contains(@class, 'hstack')]/span[contains(@class, 'text-dark')]"         # "Blue Springs, Missouri"
+Auctioneer = { find = "css:img.rounded-circle @alt", regex = '^(.*?)\s*logo$' }                  # "KC Market House logo"
+# top line of the card: "7h 57m 0s left", or for later lots "Closes Dec 28 at 7:20 AM"
+_ends_in = { find = "css:div.card > div:first-child p", hook = "countdown_to_date" }
+_closes = { find = "css:div.card > div:first-child p", regex = 'Closes\s+(.*)', hook = "month_day_to_date" }
+AuctionDate = { from = ["_ends_in", "_closes"] }
+Auction_Type = { value = "For Auction" }
+
+[paging]
+type = "next_click"
+next = "css:a[aria-label='Next page'][aria-disabled='false']"

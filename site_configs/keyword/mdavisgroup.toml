@@ -1,0 +1,6 @@
+# M. Davis Group - "Global Auction Platform". Replaces Scripts/mdavisgroup.py.
+extends = "platforms/globalauctionplatform"
+base_url = "https://bid.mdavisgroup.com"
+
+[fields]
+Auctioneer = { value = "mdavisgroup" }          # as legacy

@@ -1,0 +1,28 @@
+# GSA Auctions (US government surplus). Replaces Scripts/gsaauctions.py (old search box is gone).
+# The site's class names carry generated suffixes ("_location_ivl6e_1620") that change when the site is
+# rebuilt, so selectors use the stable part ([class*='_location_']), ids, aria labels and links.
+start_url = "https://gsaauctions.gov/auctions/search?searchText={keyword}&searchType=ALL_WORDS"
+
+[page]
+items = "xpath://div[contains(@class, '_shell_')][.//a[@class='card-thumbnail-link']]"
+no_results = "text:0 results found"
+
+[fields]
+URL = { find = "css:h2 a @href", required = true }
+Item_Name = { find = "css:h2 a", required = true }
+Lot_No = { from = "URL", regex = '/(\d+)$' }                                         # as legacy: id from the link
+Img_URL = "css:a.card-thumbnail-link img @src"
+Location = "css:div[class*='_location_']"                                            # "Maricopa, AZ 85138"
+AuctionDate = { find = "css:div[class*='_dateValue_']", hook = "month_day_to_date" }  # "Dec 23 10:00 AM CT"
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "gsaauctions" }                                               # as legacy
+
+[paging]
+type = "next_click"
+next = "css:button[aria-label='Next page']"
+
+[detail]
+wait_for = "css:div.usa-auction-description-text > *"                 # the box shows first, its text a moment later
+
+[detail.fields]
+Description = "css:div.usa-auction-description-text"                 # overview, specifications, condition ...

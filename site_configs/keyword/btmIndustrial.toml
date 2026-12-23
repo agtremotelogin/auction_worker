@@ -1,0 +1,6 @@
+# BTM Industrial - "ItemSearch" platform. Replaces Scripts/btmIndustrial.py.
+extends = "platforms/itemsearch"
+base_url = "https://auctions.btmindustrial.com"
+
+[fields]
+Description = { from = "Item_Name" }          # as legacy: the card has only a title

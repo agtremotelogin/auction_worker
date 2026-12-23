@@ -1,0 +1,3 @@
+# K-BID (Minnesota online auctions). Replaces Scripts/kBid.py.
+extends = "platforms/kbid"
+base_url = "https://www.k-bid.com"

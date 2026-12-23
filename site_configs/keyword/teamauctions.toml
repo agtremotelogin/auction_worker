@@ -1,0 +1,23 @@
+# Team Auctions (Western Canada). Replaces Scripts/teamauctions.py.
+# Search by address. Only the "Upcoming Items" tab is read (not sold items), all on one page.
+# The site sits behind Sucuri, which a normal Chrome passes by itself.
+start_url = "https://teamauctions.com/search?searchwords={keyword}"
+
+[page]
+items = "css:div#upcomingEqContainer > a"
+# no tabs at all ("zzqxwv"), or only sold tabs
+no_results = "xpath://div[@id='horizontalTab'][not(.//a[starts-with(normalize-space(),'Upcoming Items')])]"
+
+[fields]
+URL = { find = "xpath:self::a @href", required = true }
+Lot_No = "css:p.bg-black"                                   # "27CB02002-001"
+Item_Name = { find = "css:div.cat-name h4.b", required = true }
+Description = "css:div.cat-name h4.b"                       # as legacy
+Location = "css:div.cat-name h4.red"                        # "Taber, AB"
+AuctionDate = { find = "css:div.cat-name p.red.b", date = ["%b %d, %Y", "%B %d, %Y"] }   # "Mar 20, 2027"
+Img_URL = "css:img @src"
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "teamauctions" }
+
+[paging]
+type = "none"

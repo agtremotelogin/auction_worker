@@ -1,0 +1,6 @@
+# eddisons - "Global Auction Platform". Replaces Scripts/eddisons.py.
+extends = "platforms/globalauctionplatform"
+base_url = "https://auctions.eddisonsassets.com"
+
+[fields]
+Auctioneer = { value = "eddisons" }          # as legacy

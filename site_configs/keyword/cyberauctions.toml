@@ -1,0 +1,28 @@
+# CyberAuctions (Tacoma, WA; several sellers). Replaces Scripts/cyberauctions.py.
+# Redesigned site: search by address (Lots.php?keyw=), 40 lots per page. The close date and the seller
+# come from the lot page, as legacy. Lots have no description or address of their own (legacy saved
+# the auction name as Location), so those stay empty.
+start_url = "https://cyberauctions.com/Lots.php?keyw={keyword}"
+
+[page]
+items = "css:article.bd-card"
+no_results = "text:unable to find any"
+
+[fields]
+URL = { find = "css:a.bd-name @href", required = true }
+Item_Name = { find = "css:a.bd-name", required = true }
+Lot_No = { find = "css:span.bd-plate", regex = 'Lot\s+(\S+)' }                 # "Lot 3092"
+Img_URL = "css:img.bd-shot__img @src"
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "cyberauctions" }                                      # replaced by the seller below
+
+[paging]
+type = "next_click"
+next = "css:div.bd-pages a.pnext"
+
+[detail]
+wait_for = "css:div.fm-sub"
+
+[detail.fields]
+AuctionDate = { find = "css:input.auction-closetime @value", regex = '(\d{4}-\d{2}-\d{2})', date = ["%Y-%m-%d"] }   # "2027-01-06 19:00:00"
+Auctioneer = "xpath://span[@class='fm-sub__k'][normalize-space()='Seller:']/following-sibling::span"            # "Ehli Auctions"

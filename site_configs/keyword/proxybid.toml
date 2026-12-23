@@ -1,0 +1,32 @@
+# Proxibid (many auction houses). Replaces Scripts/proxybid.py.
+# Search by address, 25 lots per page (selectors use the site's data-testid markers). Lot number,
+# auction house, location and description come from the lot page, as legacy.
+start_url = "https://www.proxibid.com/asp/SearchAdvanced_i.asp?searchTerm={keyword}"
+
+[page]
+items = "css:div[data-testid='lot-card-gallery']"
+no_results = "css:[data-testid='empty-results']"                         # "Your search for ... has no results."
+popups = ["xpath://button[normalize-space()='OK']"]                                                   # cookie notice
+
+[fields]
+URL = { find = "css:a @href", required = true }
+Item_Name = { find = "css:h3[data-testid='lot-card-gallery-title']", required = true }
+Img_URL = "css:img[data-testid='lot-card-gallery-image'] @src"
+# "5 days 9 hours until bidding ends"; live events show a date instead
+_ends_in = { find = "css:div[data-testid='lot-card-gallery-state']", hook = "countdown_to_date" }
+_on_date = { find = "css:div[data-testid='lot-card-gallery-state']", hook = "month_day_to_date" }
+AuctionDate = { from = ["_ends_in", "_on_date"] }
+Auction_Type = { value = "For Auction" }
+
+[paging]
+type = "next_click"
+next = "css:a[data-testid='pagination-next']"
+
+[detail]
+wait_for = "css:#lotNumber"
+
+[detail.fields]
+Lot_No = { find = "css:#lotNumber", regex = '#\s*(\S+)' }                              # "Lot #1604B"
+Auctioneer = { find = "css:#auctionCompanyTitle", regex = '^(.*?)\s*(?:\(\d+\))?$' }    # "Live Oak Realty & Auction (232)"
+Location = "css:#locationLink"
+Description = "css:#lotDescription"

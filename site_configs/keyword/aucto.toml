@@ -1,0 +1,21 @@
+# Aucto (industrial equipment). Replaces Scripts/aucto.py (the old events search is gone).
+# The site is now mostly a "Buy Now" marketplace; like legacy, only auction lots are read
+# (sale-format=auction). On 2026-12-23 it had 1 auction lot in total, so few rows are normal.
+start_url = "https://www.aucto.com/marketplace/lots?keyword={keyword}&sale-format=auction"
+
+[page]
+items = "css:li > article"
+no_results = "text:New assets are added regularly"          # "... Check back soon or browse our Buy Now assets."
+
+[fields]
+URL = { find = "css:a @href", required = true }
+Item_Name = { find = "css:h3", required = true }
+Img_URL = "css:img @src"
+AuctionDate = { find = "css:time @datetime", regex = '(\d{4}-\d{2}-\d{2})', date = ["%Y-%m-%d"] }   # "2027-01-05T18:01:00.000Z"
+Location = "xpath://span[@role='img']/following-sibling::span"                                     # "Texas"
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "aucto" }                                                                    # as legacy
+
+[paging]
+type = "url_param"
+url = "https://www.aucto.com/marketplace/lots?keyword={keyword}&sale-format=auction&page={page}"

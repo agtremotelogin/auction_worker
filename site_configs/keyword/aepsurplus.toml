@@ -1,0 +1,36 @@
+# AEP Surplus (American Electric Power's surplus equipment). Replaces Scripts/aepSurplus.py.
+# The search box opens when the toolbar is clicked (the search URL needs a form post).
+# Only auction lots are read (auction.cfm); fixed-price "Make Offer" items are left out.
+# 30 lots at a time, then "Load More". Description comes from the lot page, as legacy.
+start_url = "https://www.aepsurplus.com/"
+
+[search]
+open = "css:form[name='toolbar_search_form']"
+box = "css:input[name='searchWords']"
+
+[page]
+scroll_cards = true                                          # images load when scrolled into view
+items = "xpath://div[@id='itemGrids']/div[starts-with(@id,'item_')][a[contains(@href,'auction.cfm')]]"
+no_results = ["text:There is no item found",
+              # results, but none is an auction lot
+              "xpath://div[@id='itemGrids'][div[starts-with(@id,'item_')]][not(div[starts-with(@id,'item_')]/a[contains(@href,'auction.cfm')])]"]
+
+[fields]
+URL = { find = "css:a.item_grid_element @href", required = true }
+Lot_No = { find = "css:a.item_grid_element @href", regex = 'auctionID=(\d+)' }
+Item_Name = { find = "css:p.item_label", required = true }
+Img_URL = "css:img.item_thumbnail @src"
+Location = { find = "xpath:.//p[contains(.,'Location:')]", regex = 'Location:\s*(.+)' }          # "Location: Pataskala, OH"
+AuctionDate = { find = "xpath:.//p[contains(.,'End Time:')]", regex = '(\d{1,2}/\d{1,2}/\d{4})', date = ["%m/%d/%Y"] }   # "End Time: 12/28/2026 11:00 AM"
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "aepsurplus" }
+
+[paging]
+type = "load_more"
+button = "css:div.load_more_container button"
+
+[detail]
+wait_for = "css:div.custom_description"
+
+[detail.fields]
+Description = "css:div.custom_description"

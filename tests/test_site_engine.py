@@ -22,7 +22,7 @@ from site_engine import (
 )
 from site_engine.config import FieldSpec
 from site_engine.fields import finish_value, read_fields
-from site_engine.hooks import countdown_to_date, month_day_to_date
+from site_engine.hooks import countdown_to_date, month_day_to_date, unix_time_to_date, weekday_to_date
 from site_engine.locator import parse_locator
 
 REAL_CONFIGS = Path(__file__).resolve().parent.parent / "site_configs"
@@ -125,7 +125,7 @@ class FakeBrowser:
     def type_text(self, box, text, submit):
         self.typed = text
 
-    def dismiss(self, popups):
+    def dismiss(self, popups, frames=()):
         return 0
 
     def scroll_to_bottom(self):
@@ -481,3 +481,85 @@ def test_from_list_takes_the_first_field_with_a_value():
     read = lambda card: read_fields(specs, lambda loc, within: within.get(loc.raw), card)[0]["AuctionDate"]
     assert read({"css:.d": "Ends 2027-01-05"}) == "01/05/2027"
     assert read({"css:.d": "Ending In: 2d 3h"}) == countdown_to_date("2d 3h")
+
+
+def test_day_month_and_unix_time_hooks():
+    now = datetime(2026, 12, 23)
+    assert month_day_to_date("19 Jan", now) == "01/19/2027"
+    assert month_day_to_date("Bidding ends: 24 Dec", now) == "12/24/2026"
+    assert month_day_to_date("Thursday", now) == ""
+    assert month_day_to_date("ends 12/29", now) == "12/29/2026"     # US month/day, no year
+    assert month_day_to_date("ends 1/5", now) == "01/05/2027"
+    assert month_day_to_date("ends 12/29/2026", now) == ""          # has a year: not this hook's job
+    assert unix_time_to_date("1800364320") == "01/19/2027"
+    assert unix_time_to_date("1800364320000") == "01/19/2027"
+    assert unix_time_to_date("soon") == ""
+
+
+def test_no_results_text_while_loading_is_not_trusted(tmp_path):
+    class SlowResults(FakeBrowser):
+        calls = 0
+
+        def wait_for_any(self, locators, seconds):
+            SlowResults.calls += 1
+            if SlowResults.calls == 1:
+                return 1  # first look: only the "no results" text is there
+            return 0  # then the lots show up
+
+    result = run(load(tmp_path), SlowResults([[card(1), card(2)]]))
+    assert not result.stats.no_results and result.raw_count == 2
+
+
+def test_search_open_is_clicked_before_typing(tmp_path):
+    body = BASIC.replace('box = "css:input#q"', 'open = "css:button.show-search"\n    box = "css:input#q"')
+    cfg = load(tmp_path, body)
+    assert cfg.search.open.raw == "css:button.show-search"
+
+    class Recorder(FakeBrowser):
+        def click(self, locator, skip_disabled=False):
+            self.actions = getattr(self, "actions", []) + [locator.raw]
+            return locator.raw == "css:button.show-search" or super().click(locator, skip_disabled)
+
+        def type_text(self, box, text, submit):
+            self.actions = getattr(self, "actions", []) + ["type"]
+            super().type_text(box, text, submit)
+
+    browser = Recorder([[card(1)]])
+    run(cfg, browser)
+    assert browser.actions[:2] == ["css:button.show-search", "type"]
+
+    class NoOpener(FakeBrowser):
+        def click(self, locator, skip_disabled=False):
+            return False
+
+    with pytest.raises(SiteLayoutError, match="search opener not found"):
+        run(cfg, NoOpener([[card(1)]]))
+
+
+def test_popup_frames_are_passed_to_dismiss(tmp_path):
+    body = BASIC.replace('no_results = "text:Nothing found"',
+                         'no_results = "text:Nothing found"\n    popups = ["css:button.close"]\n'
+                         '    popup_frames = ["css:iframe.signup"]')
+    cfg = load(tmp_path, body)
+    assert [f.raw for f in cfg.page.popup_frames] == ["css:iframe.signup"]
+
+    class Recorder(FakeBrowser):
+        seen = []
+
+        def dismiss(self, popups, frames=()):
+            Recorder.seen.append(([p.raw for p in popups], [f.raw for f in frames]))
+            return 0
+
+    run(cfg, Recorder([[card(1)]]))
+    assert Recorder.seen and all(s == (["css:button.close"], ["css:iframe.signup"]) for s in Recorder.seen)
+
+
+def test_clock_countdown_and_weekday_hooks():
+    now = datetime(2026, 12, 23, 22, 0)  # a Wednesday, 10 pm
+    assert countdown_to_date("02:45:28", now) == "12/24/2026"   # 2h45m left -> past midnight
+    assert countdown_to_date(" 00:30:00 ", now) == "12/23/2026"
+    assert countdown_to_date("20 Jan at 20:47", now) == ""      # not a countdown
+    assert weekday_to_date("Monday at 13:00", now) == "12/28/2026"
+    assert weekday_to_date("Wednesday at 23:00", now) == "12/23/2026"  # today's name = today
+    assert weekday_to_date("Tomorrow 10:00", now) == "12/24/2026"
+    assert weekday_to_date("20 Jan at 20:47", now) == ""

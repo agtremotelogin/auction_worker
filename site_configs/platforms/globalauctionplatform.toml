@@ -1,0 +1,25 @@
+# "Global Auction Platform" (UK; images on cdn.globalauctionplatform.com): lot search /lots?term=<keyword>,
+# cards div.column.lot-grid-column with the end time as a timestamp (data-lot-end).
+# Sites on it: ncmauctions, eddisons, bidbrown. A site file sets base_url and Auctioneer.
+start_url = "{base_url}/lots?term={keyword}"
+
+[page]
+items = "css:div.column.lot-grid-column"
+no_results = "text:We found 0 item(s)"                 # "We found 0 item(s) matching your search for ..."
+
+[fields]
+URL = { find = "css:a.lot-grid-header @href", required = true }
+Item_Name = { find = "css:a.lot-grid-header", required = true }
+Lot_No = "css:div.lot-number"
+Img_URL = "css:img.lot-grid-image @src"
+Description = "css:span.lot-description-value @textContent"          # hidden on the card, so read the raw text
+Location = "xpath://span[contains(., 'Lot location:')]/strong"         # "Stockton-On-Tees, TS18"
+# end time as a timestamp; if missing, the shown "19 Jan"
+_end_time = { find = "css:span[data-lot-end] @data-lot-end", hook = "unix_time_to_date" }
+_end_text = { find = "css:div.bidding-countdown", hook = "month_day_to_date" }
+AuctionDate = { from = ["_end_time", "_end_text"] }
+Auction_Type = { value = "For Auction" }
+
+[paging]
+type = "next_click"                     # 60 lots per page; the ">" link is gone on the last page
+next = "xpath://div[contains(@class, 'pagination') and contains(@class, 'mobile hidden')]/a[i[contains(@class, 'right chevron')]]"

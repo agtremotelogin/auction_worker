@@ -1,0 +1,28 @@
+# BPI Auctions (UK; Artisio auction app). Replaces Scripts/bpiauctions.py (its #!/search page is gone).
+# Lot search by address (#/lots?q=), 90 lots per page. Lot page gives description and location.
+start_url = "https://www.bpiauctions.com/auctions/#/lots?q={keyword}"
+
+[page]
+items = "css:div.ta-lot-list-item:has(h4.ta-lot-list-item-title a)"   # not the empty "loading" cards
+no_results = "css:p.ta-no-lots-text"                                   # "There are no lots"
+popups = ["css:#CybotCookiebotDialogBodyButtonDecline"]                # cookie banner
+
+[fields]
+URL = { find = "css:h4.ta-lot-list-item-title a @href", regex = '^([^?]+)', required = true }   # drop "?q=...&page=..."
+Item_Name = { find = "css:h4.ta-lot-list-item-title a", required = true }
+Lot_No = "css:span.ta-lot-stockno-value"                               # "6678/1" (auction/lot)
+Img_URL = "css:div.carousel-item.active img @src"
+AuctionDate = { find = "css:div.ta-countdown-value", hook = "countdown_to_date" }   # "25d 21h"
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "bpiauctions" }
+
+[paging]
+type = "next_click"
+next = "css:button[aria-label='Go to next page']"
+
+[detail]
+wait_for = "css:div.lot-location"
+
+[detail.fields]
+Description = "xpath://div[@class='dynamic-field-item'][h5[normalize-space()='Description']]/div[@class='dynamic-field-value']"
+Location = "css:div.lot-location strong"                               # "Blackburn, BB1"

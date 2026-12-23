@@ -1,0 +1,22 @@
+# Collar City Auctions (moved to collarcityauctions.com). Replaces Scripts/collarcityauctionsonline.py.
+# Search by address, 100 lots per page. Each lot is shown in two layouts; only the one with the
+# bidding box is read. Title, description and close date are on the card.
+start_url = "https://collarcityauctions.com/servlet/Search.do?keyword={keyword}&perPage=100&page=1"
+
+[page]
+items = "xpath://div[contains(@class,'et_pb_row')][.//div[contains(@class,'item-bidding-box')]][.//h2/a]"
+no_results = "xpath://*[normalize-space()='Go to page #:'][not(*)]"     # page counter without any page
+
+[fields]
+URL = { find = "css:h2 a @href", regex = '^([^#]+)', required = true }      # drop "#keyword=pump"
+Lot_No = { find = "css:h2 a", regex = '#\s*(\S+)' }                          # "#2 – Stevens 12 ..."
+Item_Name = { find = "css:h2 a", regex = '#\s*\S+\s*\W\s*(.+)', required = true }   # first line after "#2 – "
+Description = "xpath:.//div[contains(@class,'et_pb_text_inner')][not(h2)][not(@id)]"
+Img_URL = "css:img[id^='lotsImage'] @src"
+AuctionDate = { find = "css:div.item-bidding-box", regex = 'Closes\s*:\s*([A-Za-z]+ \d{1,2}, \d{4})', date = ["%b %d, %Y", "%B %d, %Y"] }   # "Closes: Jan 4, 2027 11:00:00 AM EST"
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "collarcityauctions" }
+
+[paging]
+type = "url_param"
+url = "https://collarcityauctions.com/servlet/Search.do?keyword={keyword}&perPage=100&page={page}"

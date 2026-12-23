@@ -69,14 +69,15 @@ next = "link:Next"
 - `enabled`, `notes`, `site` (name for logs; default = file name).
 
 **`[search]`** (keyword only; All Data files must not search)
-- `box`: search input. `submit`: button to click; leave it out to press Enter.
+- `box`: search input. `submit`: button to click; leave it out to press Enter. `open`: a button to click first when the box is hidden until clicked.
 - or `url = "https://site/search?q={keyword}"` to search by address.
 
 **`[page]`**
 - `items` (required): one element per lot card.
 - `no_results`: a marker (or a list) that means "zero results" (an empty result, not an error).
-  The engine looks again 2 s later, because some sites flash this text while results load.
+  The engine still waits up to 5 s for lots, because some sites show this text while results load.
 - `popups`: buttons to close if they appear (cookie banners, "Got it!").
+- `popup_frames`: frames that may hold one of those popups (e.g. a newsletter sign-up box drawn in an iframe); the `popups` buttons are looked for inside them too.
 - `wait_seconds` (20), `settle_seconds` (1), `scroll_cards` (false, for lazy pages).
 
 **`[fields]`** read from each card. Allowed names are the output columns:
@@ -89,7 +90,7 @@ Names starting with `_` are helpers that are not saved.
 | `from`        | copy another field, or the first of a list that has a value (read before this one) |
 | `value`       | fixed text                                                              |
 | `regex`       | keep group 1 (or the whole match)                                       |
-| `hook`        | named function: `countdown_to_date`, `month_day_to_date`, `first_line`, `digits` |
+| `hook`        | named function: `countdown_to_date`, `month_day_to_date`, `weekday_to_date`, `unix_time_to_date`, `first_line`, `digits` |
 | `date`        | input date formats, e.g. `["%b %d %Y"]`; the output is `%m/%d/%Y`        |
 | `default`     | value used when nothing is found                                        |
 | `required`    | `true` = a card without it is skipped and reported                      |

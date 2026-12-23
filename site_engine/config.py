@@ -46,6 +46,7 @@ class FieldSpec:
 
 @dataclass(frozen=True)
 class SearchSpec:
+    open: Locator | None = None  # click this first when the search box is hidden behind a button
     box: Locator | None = None  # type the keyword here...
     submit: Locator | None = None  # ...then click this (None = press Enter)
     url: str | None = None  # ...or open this URL with {keyword}
@@ -56,6 +57,7 @@ class PageSpec:
     items: Locator
     no_results: tuple[Locator, ...] = ()
     popups: tuple[Locator, ...] = ()
+    popup_frames: tuple[Locator, ...] = ()  # frames (e.g. newsletter lightboxes) to look for `popups` in too
     wait_seconds: float = 20.0
     settle_seconds: float = 1.0
     scroll_cards: bool = False  # scroll each card into view (sites that lazy-load images)
@@ -228,7 +230,7 @@ def _build_search(raw: Any, expand) -> SearchSpec | None:
     if raw is None:
         return None
     raw = _table(raw, "search")
-    _check_keys(raw, {"box", "submit", "url"}, "search")
+    _check_keys(raw, {"open", "box", "submit", "url"}, "search")
     if "url" in raw:
         url = expand(_req_str(raw, "url", "search"))
         if "{keyword}" not in url:
@@ -237,15 +239,17 @@ def _build_search(raw: Any, expand) -> SearchSpec | None:
     box = parse_locator(_req_str(raw, "box", "search"), "search.box")
     submit_raw = raw.get("submit", "enter")
     submit = None if submit_raw == "enter" else parse_locator(str(submit_raw), "search.submit")
-    return SearchSpec(box=box, submit=submit)
+    opener = parse_locator(_req_str(raw, "open", "search"), "search.open") if "open" in raw else None
+    return SearchSpec(open=opener, box=box, submit=submit)
 
 
 def _build_page(raw: dict[str, Any]) -> PageSpec:
-    _check_keys(raw, {"items", "no_results", "popups", "wait_seconds", "settle_seconds", "scroll_cards"}, "page")
+    _check_keys(raw, {"items", "no_results", "popups", "popup_frames", "wait_seconds", "settle_seconds", "scroll_cards"}, "page")
     return PageSpec(
         items=parse_locator(_req_str(raw, "items", "page"), "page.items"),
         no_results=parse_locators(raw["no_results"], "page.no_results") if "no_results" in raw else (),
         popups=parse_locators(raw["popups"], "page.popups") if raw.get("popups") else (),
+        popup_frames=parse_locators(raw["popup_frames"], "page.popup_frames") if raw.get("popup_frames") else (),
         wait_seconds=_num(raw.get("wait_seconds", 20), "page.wait_seconds", 1, 180),
         settle_seconds=_num(raw.get("settle_seconds", 1), "page.settle_seconds", 0, 60),
         scroll_cards=_bool(raw.get("scroll_cards", False), "page.scroll_cards"),

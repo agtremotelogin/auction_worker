@@ -1,0 +1,26 @@
+# "K-BID" auction software: lot search /auction/search?search_phrase=<keyword>, 50 lots per page.
+# A lot has no wrapper element: it is a run of rows that starts with its title (h4 id="itemTitle...").
+# So the "card" is that title, and the other fields are read with XPath "following::" from it.
+# Sites on it: kBid, auctionspear. A site file sets base_url.
+start_url = "{base_url}/auction/search?search_phrase={keyword}&lot_list_format=full"   # full = with descriptions
+
+[page]
+items = "css:h4[id^='itemTitle']"
+no_results = "text:No Results Found"
+
+[fields]
+URL = { find = "css:a @href", required = true }
+Item_Name = { find = "css:a strong", required = true }
+Lot_No = { find = "xpath:following::div[@class='col-xs-2'][1]", regex = 'Lot:\s*(\S+)' }                 # "Lot: 55"
+Img_URL = "xpath:following::img[contains(@class, 'auction-img')][1] @src"
+Description = "xpath:following::div[contains(@class, 'lot-description')][1]"
+# "Shop, Studio & Home Estate Auction! ... by Superior Estate and Liquidation Services INC"
+Auctioneer = { find = "xpath:following::div[@class='col-lg-12'][1]/span/small", regex = '\bby\s+(.+)$' }
+Location = "xpath:following::div[@class='col-lg-12'][1]/small[1]"                                        # "Minneapolis, MN"
+# "Begins Closing: Sunday 12/27/2026 07:27 pm CST"
+AuctionDate = { find = "xpath:following::div[contains(@class, 'auction-listing-timer')][1]//b", regex = '(\d{1,2}/\d{1,2}/\d{4})', date = ["%m/%d/%Y"] }
+Auction_Type = { value = "For Auction" }
+
+[paging]
+type = "next_click"
+next = "css:li.next a"

@@ -1,0 +1,25 @@
+# Weaver Bros Auctions (Alberta, CA). Replaces Scripts/weaverauctions.py (old search page is gone).
+# Search by address, 100 lots per page.
+start_url = "https://www.weaverauctions.com/all-auction-lots?page=1&pageSize=100&search={keyword}"
+
+[page]
+items = "css:div.lot.lot-tile-two"
+no_results = "text:No Lots Found"
+settle_seconds = 3                       # countdowns fill in after the cards show
+
+[fields]
+URL = { find = "css:a.imgContainer @href", required = true }
+Item_Name = { find = "css:div.lot-title", required = true }
+Lot_No = "xpath:self::div @data-lotnumber"                                   # the card's own attribute
+Img_URL = "css:img.lot-img @src"
+Description = "css:div.display-dynamic-fields"                              # "Year: 1997 Make: Western Star ..."
+Location = { find = "xpath://div[span[@class='field-label'][normalize-space()='Location']]/span[@class='field-value']", regex = '^(.*?)(?:\s+-\s+Weaver)?$' }   # "Rycroft AB - Weaver" -> "Rycroft AB"
+AuctionDate = { find = "css:div.time-remaining", hook = "countdown_to_date" }
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "weaverauctions" }
+
+[paging]
+# Click "Next" only when there is one (title "Next Page"; the last page says "(no more pages)"):
+# an extra page request can bring Cloudflare's "Just a moment" check.
+type = "next_click"
+next = "css:a.next[title='Next Page']"

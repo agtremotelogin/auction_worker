@@ -1,0 +1,31 @@
+# Alex Lyon & Son (heavy equipment, live on-site auctions). Replaces Scripts/lyonauction.py.
+# Search by address, 20 lots per page. Cards have no date (lot number only in some titles); the auction date and
+# full description come from the lot page (legacy saved no date, and the category as Auctioneer).
+start_url = "https://www.lyonauction.com/auction-search/?keywords={keyword}"
+
+[page]
+items = "css:div.listing__item"
+no_results = "text:0 results found"
+
+[fields]
+URL = { find = "css:a.properties__address @href", required = true }
+_title = { find = "css:span.properties__address-street", required = true }      # some: "Lot 204 - 2023 INTERNATIONAL ..."
+Item_Name = { from = "_title", regex = '^(?:Lot\s*#?\s*\w+\s*-\s*)?(.+)$' }
+Lot_No = { from = "_title", regex = '^Lot\s*#?\s*(\w+)\s*-' }
+Img_URL = "css:a.item-photo img @src"
+Description = "xpath://div[@class='properties__intro']/p[2]"                 # shortened; the lot page has all
+Location = { find = "css:div.properties__info span.properties__address-city", regex = '^([^(]*)' }   # "Delaware, Ohio (ONSITE- LIVE)" -> "Delaware, Ohio"
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "Alex Lyon & Son" }
+
+[paging]
+type = "next_click"
+next = "css:a.next.page-numbers"
+
+[detail]
+wait_for = "css:div.property__description"
+
+[detail.fields]
+Description = "css:div.property__description div.content"
+# auction box: "Friday, 01/22/2027 9:30 AM EST"
+AuctionDate = { find = "xpath://a[@class='list-group-item'][contains(@href, '/auction/')]/following-sibling::div[1]", regex = '(\d{2}/\d{2}/\d{4})', date = ["%m/%d/%Y"] }

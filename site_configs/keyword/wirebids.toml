@@ -1,0 +1,31 @@
+# WireBids (printing and finishing equipment). Replaces Scripts/wireBids.py.
+# Marketplace search by address, 50 per page. type=1 = timed auctions only (no fixed-price
+# listings); status=2 = active. (Legacy dropped the keyword from page 2 on; fixed here.)
+# Exact end time from the card's timestamp; description from the lot page, as legacy.
+start_url = "https://www.wirebids.com/marketplace?page=1&per_page=50&search={keyword}&type=1&status=2"
+
+[page]
+items = "css:div.lot-single-box[id^='lot_']"
+no_results = "xpath://span[contains(@class,'page-description')][starts-with(normalize-space(),'0 ')]"   # "0 listings"
+
+[fields]
+URL = { find = "css:a.lot-title @href", regex = '^([^?]+)', required = true }     # drop "?previous_qs=..."
+_title = "css:a.lot-title"                                                        # "Lot #2: HP Latex 365 ..."
+_name = { from = "_title", regex = '^Lot\s*#\s*[^:]*:\s*(.+)$' }
+Item_Name = { from = ["_name", "_title"], required = true }
+Lot_No = { from = "_title", regex = 'Lot\s*#\s*([^:\s]+)' }
+Auctioneer = { find = "css:a.lot-seller", regex = '(?i)^by\s+(.+)$' }           # "BY Precision Solutions" (shown in capitals)
+Location = "css:span.address-box"                                               # "Owings Mills, MD"
+Img_URL = "css:img.lot-img @src"
+AuctionDate = { find = "css:span.countdown @data-timestamp", hook = "unix_time_to_date" }
+Auction_Type = { value = "For Auction" }
+
+[paging]
+type = "url_param"
+url = "https://www.wirebids.com/marketplace?page={page}&per_page=50&search={keyword}&type=1&status=2"
+
+[detail]
+wait_for = "css:#lot-single"
+
+[detail.fields]
+Description = "css:[id='1tab']"                       # id starts with a digit, so not '#1tab'

@@ -1,0 +1,27 @@
+# Purple Wave (equipment auctions). Replaces Scripts/purplewave.py.
+# Search by address, 50 lots per page; description from the lot page, as legacy.
+start_url = "https://www.purplewave.com/search/{keyword}"
+
+[page]
+items = "css:div.row.record_list"
+no_results = "text:No Items Found"
+
+[fields]
+URL = { find = "css:div.first-line a @href", required = true }
+Item_Name = { find = "css:div.first-line h3", required = true }
+Lot_No = "css:a.item-number"                                                       # "EP1827"
+Img_URL = "css:img.img-responsive @src"
+Location = "css:div.item-location"                                                 # "Ennis, TX"
+AuctionDate = { find = "css:span.countdown_state span.countdown", regex = '(\d{1,2}/\d{1,2}/\d{2,4})', date = ["%m/%d/%y", "%m/%d/%Y"] }   # "01/14/27"
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "Purple Wave" }
+
+[paging]
+type = "next_click"
+next = "css:a.pagination-next"
+
+[detail]
+wait_for = "css:#item-details"
+
+[detail.fields]
+Description = "css:#item-details"

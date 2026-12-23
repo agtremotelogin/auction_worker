@@ -1,0 +1,6 @@
+# bidbrown - "Global Auction Platform". Replaces Scripts/bidbrown.py.
+extends = "platforms/globalauctionplatform"
+base_url = "https://bid.brown-co.com"
+
+[fields]
+Auctioneer = { value = "bidbrown" }          # as legacy

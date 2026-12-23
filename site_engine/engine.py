@@ -30,7 +30,7 @@ log = logging.getLogger("site_engine")
 NO_IMAGE = "Not available"
 _PAGE_READ_TRIES = 3  # re-read a page whose cards are still being filled in
 _PAGE_REREAD_PAUSE = 1.5  # seconds between those tries
-_NO_RESULTS_RECHECK = 2.0  # seconds; re-check "no results" before believing it
+_NO_RESULTS_RECHECK = 5.0  # seconds to wait for lots after a "no results" text, before believing it
 _MAX_PAGES_WITHOUT_NEW = 2  # this many pages in a row with no new lot = the site is repeating; stop
 
 
@@ -124,12 +124,14 @@ class SiteRunner:
 
         b.open(start_url)
         b.pause(cfg.page.settle_seconds)
-        b.dismiss(cfg.page.popups)
+        b.dismiss(cfg.page.popups, cfg.page.popup_frames)
         if cfg.search is not None:
             before = b.signature(cfg.page.items)
             if cfg.search.url:
                 b.open(cfg.search.url.replace("{keyword}", encoded))
             else:
+                if cfg.search.open is not None and not b.click(cfg.search.open):
+                    raise SiteLayoutError(f"search opener not found: {cfg.search.open}")
                 b.type_text(cfg.search.box, keyword, cfg.search.submit)
             # The start page may show cards too (e.g. featured lots): wait for the search to
             # actually change the page before reading results.
@@ -148,7 +150,7 @@ class SiteRunner:
             self.stats.pages = page_no
             self._pulse(f"page:{page_no}")
             b.pause(cfg.page.settle_seconds)
-            b.dismiss(cfg.page.popups)
+            b.dismiss(cfg.page.popups, cfg.page.popup_frames)
             if not b.wait_stable(cfg.page.items, cfg.page.wait_seconds):
                 log.info("%s: page %d kept changing; reading it anyway", cfg.name, page_no)
             urls_before = len(seen_urls)
@@ -182,11 +184,10 @@ class SiteRunner:
                 f"no lot cards ({page.items}) and no 'no results' marker after {page.wait_seconds:.0f}s"
                 f" at {b.current_url}"
             )
-        b.dismiss(page.popups)
+        b.dismiss(page.popups, page.popup_frames)
         if found > 0:
-            # Some sites flash their "no results" text while the results load: look once more.
-            b.pause(_NO_RESULTS_RECHECK)
-            if b.wait_for_any([page.items], 0):
+            # Some sites show their "no results" text while the results load: give the lots a moment.
+            if b.wait_for_any([page.items], _NO_RESULTS_RECHECK) is not None:
                 return True
             self.stats.no_results = True
             return False
@@ -297,7 +298,7 @@ class SiteRunner:
                 if detail.wait_for is not None:
                     b.wait_for_any([detail.wait_for], self.config.page.wait_seconds)
                 b.pause(detail.settle_seconds)
-                b.dismiss(self.config.page.popups)
+                b.dismiss(self.config.page.popups, self.config.page.popup_frames)
                 for loc in detail.before:
                     if b.click(loc):
                         b.pause(detail.settle_seconds)

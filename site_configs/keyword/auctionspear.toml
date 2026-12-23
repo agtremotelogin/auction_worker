@@ -1,0 +1,3 @@
+# Auction Spear (ASLLC) - "K-BID" software. Replaces Scripts/auctionspear.py.
+extends = "platforms/kbid"
+base_url = "https://www.auctionspear.com"

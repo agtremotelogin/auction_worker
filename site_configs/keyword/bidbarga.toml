@@ -1,0 +1,28 @@
+# Barga.ca (Canada). Replaces Scripts/bidbarga.py.
+# NOT FULLY CHECKED (2026-12-23): the site had no open items, so only the search and "no results" were
+# tested. The card selectors are the old script's; if the site changed them, the first run with lots
+# fails with "all cards are missing required field(s)" - then update [fields].
+start_url = "https://www.barga.ca/open-items"
+
+[search]
+box = "css:input#AutoComplete"
+submit = "css:button#button-addon2"
+
+[page]
+items = "css:div.scroll.card.mb-3.shadow"
+no_results = "text:No matching items were found"
+
+[fields]
+URL = { find = "css:h4.card-title a @href", required = true }
+Item_Name = { find = "css:h4.card-title a", required = true }
+Description = { from = "Item_Name" }                                 # as legacy
+Lot_No = "css:span.badge.badge-secondary"
+Img_URL = "css:div.col-sm-4 img @src"
+Location = "css:p.card-text.mb-0 small"
+AuctionDate = "css:div[style='float:left;']"                         # format not seen yet: saved as shown
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "bidbarga" }                                  # as legacy
+
+[paging]
+type = "next_click"
+next = "css:a.PG_Next"

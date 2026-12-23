@@ -1,0 +1,27 @@
+# bidadoo (equipment, sold through eBay). Replaces Scripts/bidAdoo.py.
+# Search by address. format=Auction keeps only auction lots ("Bid Now"), as legacy; fixed-price
+# "Make Offer" listings are left out. Each card links to its eBay item. Pages change by script.
+start_url = "https://www.bidadoo.com/auctions?q={keyword}&format=Auction"
+
+[page]
+# result cards only: not the "You might be interested in ..." cards shown when nothing matches
+items = "xpath://div[contains(@class,'auction__items-list--wrapper')][not(div[@class='no-found-message-box'])]/div[contains(@class,'col-xl-4')]/div[@class='current_offer__holder']"
+no_results = "css:div.no-found-message-box"                   # "No items found for the search criteria."
+# a sign-up box ("Need A Truck? Sign Up ...") drawn in a frame; it locks page scrolling
+popups = ["css:button[aria-label='Close Modal']"]
+popup_frames = ["css:iframe[id^='lightbox-iframe']"]
+
+[fields]
+URL = { find = "css:a[data-item-id] @href", regex = '^(https://www\.ebay\.com/itm/\d+)', required = true }   # drop eBay tracking
+Lot_No = "css:a[data-item-id] @data-item-id"                  # eBay item number
+Item_Name = { find = "css:div.current_offer__title", required = true }
+Description = "css:div.current_offer__title"
+Location = "css:div.current_offer__location"                  # "Washington, Pennsylvania"
+Img_URL = "css:div.current_offer__img_holder img @src"
+AuctionDate = { find = "css:div.label__title", hook = "month_day_to_date" }   # "ends 12/29"
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "bidadoo" }
+
+[paging]
+type = "next_click"
+next = "css:li.page-item.next:not(.disabled) > a"
