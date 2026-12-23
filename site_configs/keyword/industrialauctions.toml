@@ -1,0 +1,27 @@
+# Industrial Auctions (NL/EU machinery). Replaces Scripts/industrialauctions.py (broken: new layout).
+# Legacy used only the brand after "2393-52:" as Item_Name ("Handtmann"), so the keyword filter dropped
+# most lots; now Item_Name is the lot text ("Handtmann vacuum filling machine ...").
+start_url = "https://www.industrial-auctions.com/en/search-lots/?q={keyword}"
+
+[page]
+items = "css:article.site-lot-row"
+no_results = "text:No lots found."
+
+[fields]
+URL = { find = "css:h2.site-lot-title a @href", required = true }
+_title = "css:h2.site-lot-title a"                                         # "2393-52: Handtmann"
+Item_Name = { find = "css:div.site-lot-summary > div", required = true }
+Description = { from = "Item_Name" }
+Lot_No = { from = "_title", regex = '^([^:]+):' }                          # 2393-52
+Img_URL = "css:div.site-lot-image img @src"
+# "23/12/2026 14:25"; hidden behind a countdown on the last day, so read the text content
+AuctionDate = { find = "css:span[x-text='endDate'] @textContent", regex = '(\d{1,2}/\d{1,2}/\d{4})', date = ["%d/%m/%Y"] }
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "industrial-auctions" }                             # as legacy
+
+[paging]
+type = "next_click"
+next = "link:Next"
+
+[detail.fields]
+Location = { find = "text:Lot location:", regex = 'Lot location:\s*(.+)' }     # "Lot location: Amfoor 6, 4421 SE Kapelle, Netherlands"

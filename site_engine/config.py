@@ -30,11 +30,11 @@ _MAX_EXTENDS_DEPTH = 5
 
 @dataclass(frozen=True)
 class FieldSpec:
-    """How to get one value. Exactly one source: `find` (selectors), `source` (another field) or `value`."""
+    """How to get one value. Exactly one source: `find` (selectors), `source` (other fields) or `value`."""
 
     name: str
     find: tuple[Locator, ...] = ()
-    source: str | None = None
+    source: tuple[str, ...] | None = None  # `from`: the first of these fields that has a value
     value: str | None = None
     regex: re.Pattern[str] | None = None
     date_formats: tuple[str, ...] = ()
@@ -341,7 +341,7 @@ def _build_field(name: str, spec: Any, where: str) -> FieldSpec:
     return FieldSpec(
         name=name,
         find=parse_locators(spec["find"], f"{where}.find") if "find" in spec else (),
-        source=str(spec["from"]) if "from" in spec else None,
+        source=tuple(_str_list(spec["from"], f"{where}.from")) if "from" in spec else None,
         value=str(spec["value"]) if "value" in spec else None,
         regex=regex,
         date_formats=tuple(_str_list(spec.get("date", []), f"{where}.date")),
@@ -362,11 +362,12 @@ def _check_from(fields: dict[str, FieldSpec], available: set[str], where: str) -
     for name, spec in fields.items():
         if spec.source is None:
             continue
-        if spec.source not in known:
-            raise ConfigError(
-                f"{where}.{name}: from = \"{spec.source}\" must be a field read before it "
-                "(a card field, or a 'from' field listed above)"
-            )
+        for source in spec.source:
+            if source not in known:
+                raise ConfigError(
+                    f"{where}.{name}: from = \"{source}\" must be a field read before it "
+                    "(a card field, or a 'from' field listed above)"
+                )
         known.add(name)
 
 

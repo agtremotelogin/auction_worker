@@ -74,7 +74,8 @@ next = "link:Next"
 
 **`[page]`**
 - `items` (required): one element per lot card.
-- `no_results`: a marker that means "zero results" (an empty result, not an error).
+- `no_results`: a marker (or a list) that means "zero results" (an empty result, not an error).
+  The engine looks again 2 s later, because some sites flash this text while results load.
 - `popups`: buttons to close if they appear (cookie banners, "Got it!").
 - `wait_seconds` (20), `settle_seconds` (1), `scroll_cards` (false, for lazy pages).
 
@@ -85,10 +86,10 @@ Names starting with `_` are helpers that are not saved.
 | Key           | Meaning                                                                 |
 |---------------|-------------------------------------------------------------------------|
 | `find`        | locator to read                                                         |
-| `from`        | copy another field (it must be read before this one)                    |
+| `from`        | copy another field, or the first of a list that has a value (read before this one) |
 | `value`       | fixed text                                                              |
 | `regex`       | keep group 1 (or the whole match)                                       |
-| `hook`        | small named function: `countdown_to_date`, `first_line`, `digits`       |
+| `hook`        | named function: `countdown_to_date`, `month_day_to_date`, `first_line`, `digits` |
 | `date`        | input date formats, e.g. `["%b %d %Y"]`; the output is `%m/%d/%Y`        |
 | `default`     | value used when nothing is found                                        |
 | `required`    | `true` = a card without it is skipped and reported                      |
@@ -104,10 +105,12 @@ The steps run in this order: whitespace cleanup, then `regex`, then `hook`, then
 - `page_links` + `next`: click numbered page links.
 - `load_more` + `button`: click "Load more" on the same page.
 - `scroll`: infinite scroll.
-- `max_pages` (50) is a safety limit.
+- `max_pages` (50) is a safety limit. Paging also stops when 2 pages in a row show no new lot
+  (some sites repeat the same lots on every page).
 
 **`[detail]`** opens each lot page (only for lots that pass the keyword pre-filter):
-- `fields`: same rules as above. They may use card fields in `from`.
+- `fields`: same rules as above. They may use card fields in `from`. A value found here replaces
+  the card's value; an empty one keeps the card's value.
 - `wait_for`: element that shows the page is ready. `before`: things to click first (tabs).
 
 **`[output]`** usually not needed. The defaults follow the old scripts:

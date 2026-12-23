@@ -18,8 +18,9 @@ log = logging.getLogger("site_engine")
 
 # Pages that mean "the site refused us", not "the page changed".
 _BLOCK_TITLES = ("just a moment", "attention required", "access denied", "request blocked",
-                 "the request could not be satisfied", "403 forbidden", "security check")
-_BLOCK_TEXTS = ("verify you are human", "performing security verification", "request blocked",
+                 "the request could not be satisfied", "403 forbidden", "security check",
+                 "confirm you are human")
+_BLOCK_TEXTS = ("verify you are human", "confirm you are human", "performing security verification", "request blocked",
                 "the request could not be satisfied", "checking your browser", "access denied")
 _POLL = 0.4
 

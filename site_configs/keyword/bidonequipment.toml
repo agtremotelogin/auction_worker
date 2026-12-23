@@ -1,0 +1,25 @@
+# Bid on Equipment - used industrial equipment for sale (asking prices, not auctions).
+# Replaces Scripts/bidonequipment.py. Legacy saved the asking price as AuctionDate; items have no
+# date, so AuctionDate stays empty. Auction_Type "For Sale" as legacy.
+start_url = "https://www.bid-on-equipment.com/search/?SearchText={keyword}"
+
+[page]
+items = "css:ul.product-list > li"
+no_results = "text:No Results Found for the Search"
+settle_seconds = 3
+
+[fields]
+URL = { find = "css:a.stoppropagation @href", required = true }
+Item_Name = { find = "css:span.product-name", required = true }
+Description = { from = "Item_Name" }                                       # as legacy
+Lot_No = { from = "URL", regex = '/(\d+)~' }                              # item number (legacy: the card id, same value)
+Img_URL = "css:img.product-image @src"
+Location = "xpath://span[span[normalize-space()='Location']]/span[contains(@class, 'product-detail-value')]"
+Auction_Type = { value = "For Sale" }
+Auctioneer = { value = "bidonequipment" }
+
+[paging]
+type = "next_click"
+next = "xpath://a[normalize-space()='>']"
+# Site quirk: the first ">" click shows page 1 again; later clicks move on. The engine drops the
+# repeated lots, so nothing is lost (one extra page load). The address takes no page number.

@@ -1,6 +1,6 @@
 # "aucbox" auction platform (AngularJS gallery: div.aucbox cards, "Lot # 0001", "Time Remaining: 13D, 6H",
-# lot pages /auction/<slug>/item/<slug>/).  Sites on it: auctionsinternational, inventorymaterialmg.
-# Sites use different themes, so most card fields list two selectors (first one found wins).
+# lot pages /auction/<slug>/item/<slug>/).  Sites on it: auctionsinternational, inventorymaterialmg, Firststrike.
+# Sites use different themes, so most card fields list several selectors (first one found wins).
 # A site file sets start_url, [search] box (+ submit/popups) and Auctioneer.
 
 [page]
@@ -8,8 +8,8 @@ items = "css:div.aucbox"
 no_results = "text:No results were found"
 
 [fields]
-URL = { find = ["css:li.gridbox-item-title a @href", "css:a.pic.no_print @href"], required = true }
-Item_Name = { find = ["css:li.gridbox-item-title b", "css:b[ng-bind-html='::item.title']"], required = true }
+URL = { find = ["css:li.gridbox-item-title a @href", "css:a.pic.no_print @href", "css:li.trunc-title a @href"], required = true }
+Item_Name = { find = ["css:li.gridbox-item-title b", "css:b[ng-bind-html='::item.title']", "css:li.trunc-title b"], required = true }
 Img_URL = "css:a.pic img @src"
 Lot_No = { find = "css:div.top-header b", regex = '#\s*(\S+)' }              # "Lot # 0002" -> 0002
 # "Time Remaining: 13D, 6H, 42M" -> end date
@@ -19,7 +19,7 @@ Auction_Type = { value = "For Auction" }
 
 [paging]
 type = "next_click"
-next = "css:button.pagination-next"
+next = ["css:button.pagination-next", "link:Next"]
 
 [detail]
 wait_for = "css:div[bind-html-unsafe='item.item_description']"

@@ -1,0 +1,31 @@
+# Auction Guy (listings from many auctioneers). Replaces Scripts/auctionGuy.py.
+# Redesigned site: search by address, lots are cards; the lot page has the exact end date,
+# description and auctioneer. Normal Chrome passes the site's "Checking your browser" page by itself.
+start_url = "https://www.auctionguy.com/search/items?keywords={keyword}"
+
+[page]
+items = "css:div[data-listing='items'] > a"
+no_results = "text:Nothing matches"
+
+[fields]
+URL = { find = "xpath:self::a @href", required = true }                  # the card itself is the link
+Item_Name = { find = "css:h3", required = true }
+Lot_No = { find = "xpath://span[starts-with(normalize-space(), 'Lot')]", regex = 'Lot\s+(\S+)' }   # "Lot 2"
+Img_URL = "css:img @src"
+Location = "xpath://p[normalize-space()='Bidding ends in']/following-sibling::p[2]"                # "Edmonton, Alberta"
+# "Bidding ends in 2 days" -> rough end date; the lot page gives the exact one
+AuctionDate = { find = "xpath://p[normalize-space()='Bidding ends in']/following-sibling::p[1]", hook = "countdown_to_date" }
+Auction_Type = { value = "For Auction" }
+
+[paging]
+type = "url_param"
+url = "https://www.auctionguy.com/search/items?keywords={keyword}&page={page}"
+
+[detail]
+wait_for = "css:dl"
+
+[detail.fields]
+Description = "xpath://section[h2[normalize-space()='Description']]/div"
+# "December 24, 2026 at 3:33 AM GMT+5:30" -> 12/24/2026
+AuctionDate = { find = "xpath://dt[normalize-space()='Bidding closes']/following-sibling::dd", regex = '([A-Z][a-z]+ \d{1,2}, \d{4})', date = ["%B %d, %Y"] }
+Auctioneer = "xpath:(//a[.//span[normalize-space()='Part of']]/following-sibling::a)[1]"          # "Beck Auctions"

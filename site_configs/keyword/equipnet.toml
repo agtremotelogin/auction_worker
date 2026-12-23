@@ -1,0 +1,36 @@
+# EquipNet auctions. Replaces Scripts/equipnet.py.
+# Search of auction inventory by address (50 lots per page).
+# Lot pages: legacy read the start date, exact location and description there. Since 2026-12-23 they
+# show a Cloudflare "Just a moment" check to the browser (the search list does not), so the
+# [detail] part below is switched off and rows come from the list only (no date/description).
+# To switch it back on: remove the "# " in front of the [detail] lines and test with
+#   .venv/Scripts/python.exe -m site_engine try keyword/equipnet --keyword pump --details 2
+start_url = "https://www.equipnet.com/search/?mode=auctions&q={keyword}"
+
+[page]
+items = "css:article.card.card-product"
+no_results = "text:We found 0 results"
+
+[fields]
+URL = { find = "css:aside.col-sm-3 a @href", required = true }
+Item_Name = { find = "css:h3.listing-title", required = true }
+Lot_No = "xpath://div[normalize-space()='Listing #:']/following-sibling::div"      # "973712" (legacy: from the URL)
+Img_URL = "css:aside.col-sm-3 img @src"
+Location = "xpath://div[normalize-space()='Location:']/following-sibling::div"       # "Massachusetts, USA"
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "Equipnet" }                                                 # as legacy
+
+[paging]
+type = "next_click"
+# "« Page 1 of 3 »": the Next link is there even on the last page, so click it only while X < Y
+next = "xpath://form[contains(., ' of ')]/a[@class='pager-next-page'][substring-before(substring-after(normalize-space(..), 'Page '), ' of') != substring-before(substring-after(normalize-space(..), ' of '), ' ')]"
+
+# [detail]
+# wait_for = "css:div[id^='asset_description']"
+#
+# [detail.fields]
+# Description = "css:div[id^='asset_description']"
+# Location = "xpath://h6[normalize-space()='Location:']/following-sibling::p"            # "Seekonk, MA, USA"
+# # "Event Start Date: 1/14/2027" (legacy used the start date). The site writes dates in the browser's
+# # language; the engine's Chrome is en-US, so it is month first.
+# AuctionDate = { find = "xpath://h6[contains(., 'Start Date')]/following-sibling::p", regex = '(\d{1,2}/\d{1,2}/\d{4})', date = ["%m/%d/%Y"] }

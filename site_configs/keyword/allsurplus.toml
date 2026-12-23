@@ -1,0 +1,31 @@
+# AllSurplus (Liquidity Services). Replaces Scripts/allsurplus.py.
+# Search by address, 120 lots per page (&pn=N). Sponsored cards above the results are not read.
+start_url = "https://www.allsurplus.com/en/search/filters?kWord={keyword}&pn=1&so=&sf=bestfit&ps=120"
+
+[page]
+items = "css:app-browsesearchresults .row.card-grid > div[id^='asset-']"
+no_results = "text:1 - 0 of 0"
+popups = ["css:#btnGDPRAccept"]
+wait_seconds = 30
+scroll_cards = true                    # pictures load only when the card is on screen
+
+[fields]
+URL = { find = "css:a.link-click @href", required = true }
+Item_Name = { find = "css:a.link-click", required = true }
+Lot_No = { find = "xpath://span[contains(., 'Lot#')]/following-sibling::span" }   # "8028-3320"
+Img_URL = "css:a[name='lnkImageAssetDetails'] img @src"
+Location = "css:p[name='pAssetLocation']"
+# "5D14H(December 29, 2026 08:35 AM IST)" -> 12/29/2026
+AuctionDate = { find = "css:app-ux-timer", regex = '\(([A-Z][a-z]+ \d{1,2}, \d{4})', date = ["%B %d, %Y"] }
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "Allsurplus" }                                              # as legacy
+
+[paging]
+type = "url_param"
+url = "https://www.allsurplus.com/en/search/filters?kWord={keyword}&pn={page}&so=&sf=bestfit&ps=120"
+
+[detail]
+wait_for = "css:.description-table"
+
+[detail.fields]
+Description = ["css:.description-table .long-description", "css:.description-table"]   # as legacy

@@ -75,7 +75,7 @@ def _run(args: argparse.Namespace, compare: bool) -> int:
     from worker_core.config import get_worker_settings
     from worker_core.driver_compat import driver_execution_scope
     from worker_core import worker_filters
-    from worker_core.scraper_adapter import install_runtime_shims
+    from worker_core.scraper_adapter import install_runtime_shims, new_engine_driver
 
     pipeline, _, stem = args.site.partition("/")
     if pipeline not in FOLDERS.values() or not stem:
@@ -89,10 +89,9 @@ def _run(args: argparse.Namespace, compare: bool) -> int:
     if args.headless:
         settings.headless = True
     install_runtime_shims(settings)
-    from selenium import webdriver
 
     services = EngineServices(
-        new_driver=lambda: webdriver.Chrome(),
+        new_driver=new_engine_driver,  # same Chrome as the worker (en-US)
         prefilter=lambda df, cols, kw: worker_filters.filterdataframe(df, cols, kw, {}),
         is_seen=None,  # dev runs never look at the DB
         save_image=worker_filters.saveImageInFolder if args.images else None,

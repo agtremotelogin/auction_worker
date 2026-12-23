@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import textwrap
 from datetime import datetime
 from pathlib import Path
@@ -438,3 +439,45 @@ def test_page_links_can_click_numbered_buttons(tmp_path):
     ctx = PagingContext(Pager(), config, page_no=1, start_url="", results_url="", keyword="")
     assert advance(ctx) is True
     assert clicked[0] == "//button[normalize-space()='2']"
+
+
+def test_paging_stops_when_pages_only_repeat_old_lots(tmp_path):
+    # one repeated page is allowed (bidonequipment shows page 1 again once); two in a row = stop
+    pages = [[card(1), card(2)], [card(1)], [card(3)], [card(3)], [card(1)], [card(9)]]
+    result = run(load(tmp_path), FakeBrowser(pages))
+    assert result.raw_count == 3  # lot 9 on page 6 is never reached
+    assert result.stats.pages == 5
+
+
+def test_empty_detail_value_keeps_the_card_value(tmp_path):
+    body = BASIC + """
+    [detail]
+    [detail.fields]
+    Item_Name = "css:h1"
+    """
+    pages = [[card(1), card(2, title="Pipe rack")]]
+    details = {"https://example.com/lot/1": {"css:h1": "Steel Pipe 4in, schedule 40"}}  # lot 2: no h1
+    result = run(load(tmp_path, body), FakeBrowser(pages, details=details))
+    assert result.frame["Item_Name"].tolist() == ['"Steel Pipe 4in schedule 40"', '"Pipe rack"']
+
+
+def test_block_page_while_paging_fails_instead_of_looking_like_the_end(tmp_path):
+    class BlockedOnPage2(FakeBrowser):
+        def raise_if_blocked(self, title_only=False):
+            if self.page == 1:
+                raise SiteBlockedError("title: just a moment")
+
+    with pytest.raises(SiteBlockedError):
+        run(load(tmp_path), BlockedOnPage2([[card(1)], []]))
+
+
+def test_from_list_takes_the_first_field_with_a_value():
+    specs = {
+        "_end_date": FieldSpec(name="_end_date", find=(parse_locator("css:.d"),),
+                               regex=re.compile(r"(\d{4}-\d{2}-\d{2})"), date_formats=("%Y-%m-%d",)),
+        "_ends_in": FieldSpec(name="_ends_in", find=(parse_locator("css:.d"),), hook="countdown_to_date"),
+        "AuctionDate": FieldSpec(name="AuctionDate", source=("_end_date", "_ends_in")),
+    }
+    read = lambda card: read_fields(specs, lambda loc, within: within.get(loc.raw), card)[0]["AuctionDate"]
+    assert read({"css:.d": "Ends 2027-01-05"}) == "01/05/2027"
+    assert read({"css:.d": "Ending In: 2d 3h"}) == countdown_to_date("2d 3h")

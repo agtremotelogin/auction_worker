@@ -1,7 +1,7 @@
 """Read field values from a lot card or a detail page.
 
 For every field, in this order:
-    1. source:  selectors (first one that finds something) | another field (`from`) | a constant (`value`)
+    1. source:  selectors (first one that finds something) | other fields (`from`, first with a value) | a constant (`value`)
     2. regex:   keep group 1 (or the whole match); no match -> empty
     3. hook:    a named helper from hooks.py
     4. date:    parse with the given formats and write as `date_output` (default MM/DD/YYYY)
@@ -59,7 +59,7 @@ def _source_value(spec: FieldSpec, reader: Reader, within: Any, values: dict[str
     if spec.value is not None:
         return spec.value
     if spec.source is not None:
-        return values.get(spec.source, "")
+        return next((values[n] for n in spec.source if values.get(n)), "")
     for locator in spec.find:
         found = reader(locator, within)
         if found is not None and found.strip():

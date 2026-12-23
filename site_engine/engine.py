@@ -30,6 +30,8 @@ log = logging.getLogger("site_engine")
 NO_IMAGE = "Not available"
 _PAGE_READ_TRIES = 3  # re-read a page whose cards are still being filled in
 _PAGE_REREAD_PAUSE = 1.5  # seconds between those tries
+_NO_RESULTS_RECHECK = 2.0  # seconds; re-check "no results" before believing it
+_MAX_PAGES_WITHOUT_NEW = 2  # this many pages in a row with no new lot = the site is repeating; stop
 
 
 @dataclass
@@ -141,6 +143,7 @@ class SiteRunner:
         rows: list[dict[str, str]] = []
         seen_urls: set[str] = set()
         page_no = 1
+        pages_without_new = 0
         while True:
             self.stats.pages = page_no
             self._pulse(f"page:{page_no}")
@@ -148,13 +151,22 @@ class SiteRunner:
             b.dismiss(cfg.page.popups)
             if not b.wait_stable(cfg.page.items, cfg.page.wait_seconds):
                 log.info("%s: page %d kept changing; reading it anyway", cfg.name, page_no)
+            urls_before = len(seen_urls)
             self._read_cards(rows, seen_urls, page_no)
+            new_lots = len(seen_urls) - urls_before  # lots already in the DB count too (skip_seen)
+            pages_without_new = 0 if new_lots or adds_to_same_page(cfg) else pages_without_new + 1
+            if pages_without_new >= _MAX_PAGES_WITHOUT_NEW:
+                log.info("%s: pages %d-%d added no new lot; stopping", cfg.name,
+                         page_no - pages_without_new + 1, page_no)
+                break
             if page_no >= cfg.paging.max_pages:
                 if cfg.paging.type != "none":
                     log.warning("%s: stopped at paging.max_pages=%d", cfg.name, cfg.paging.max_pages)
                 break
             ctx = PagingContext(b, cfg, page_no, start_url, results_url, encoded)
-            if not advance(ctx):
+            moved = advance(ctx)
+            b.raise_if_blocked(title_only=True)  # a check page instead of the next page: fail, not "last page"
+            if not moved:
                 break
             page_no += 1
         self.stats.rows = len(rows)
@@ -172,6 +184,10 @@ class SiteRunner:
             )
         b.dismiss(page.popups)
         if found > 0:
+            # Some sites flash their "no results" text while the results load: look once more.
+            b.pause(_NO_RESULTS_RECHECK)
+            if b.wait_for_any([page.items], 0):
+                return True
             self.stats.no_results = True
             return False
         return True
@@ -286,7 +302,7 @@ class SiteRunner:
                     if b.click(loc):
                         b.pause(detail.settle_seconds)
                 values, _missing = read_fields(detail.fields, b.read, None, known=known)
-                row.update(values)
+                row.update({k: v for k, v in values.items() if v})  # empty = keep the card's value
             except SiteLayoutError:
                 raise  # blocked mid-run: stop, the run can't be trusted
             except Exception as exc:  # noqa: BLE001 - one bad lot page must not lose the others

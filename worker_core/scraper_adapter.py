@@ -225,6 +225,25 @@ def site_engine_config(task: ScrapeUnitTask, settings: WorkerSettings) -> "SiteC
     return find_site_config(root, task.script_folder, task.script_name)
 
 
+ENGINE_BROWSER_LANGUAGE = "en-US"
+
+
+def new_engine_driver():
+    """Chrome for the site engine, through the compat factory (tracked, headless setting, cleanup).
+
+    The language is fixed to en-US: some sites format dates by browser language (equipnet shows
+    14/01/2027 to an en-GB browser and 1/14/2027 to en-US), so every machine reads the same thing.
+    Old scripts keep their own Chrome settings.
+    """
+    from selenium import webdriver
+    from selenium.webdriver.chrome.options import Options
+
+    options = Options()
+    options.add_argument(f"--lang={ENGINE_BROWSER_LANGUAGE}")
+    options.add_experimental_option("prefs", {"intl.accept_languages": ENGINE_BROWSER_LANGUAGE})
+    return webdriver.Chrome(options=options)
+
+
 def run_site_engine(
     config: "SiteConfig",
     task: ScrapeUnitTask,
@@ -232,10 +251,8 @@ def run_site_engine(
     heartbeat_fn: Callable[[str], None] | None = None,
 ) -> tuple[int, pd.DataFrame]:
     """Run the site engine with the worker's services; same return shape as a legacy script."""
-    from selenium import webdriver
-
     services = EngineServices(
-        new_driver=lambda: webdriver.Chrome(),  # the compat factory: tracked, headless setting, cleanup
+        new_driver=new_engine_driver,
         prefilter=lambda df, cols, kw: worker_filters.filterdataframe(df, cols, kw, neg_pos_rules),
         is_seen=lambda url: worker_filters.uniqueLotNo(url) == "Available",
         save_image=worker_filters.saveImageInFolder,

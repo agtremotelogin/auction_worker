@@ -1,0 +1,17 @@
+# 1st Strike Asset Management - "aucbox" platform. Replaces Scripts/Firststrike.py.
+extends = "platforms/aucbox"
+start_url = "https://www.1ststrike.com/"
+
+[search]
+box = "css:input[placeholder='Search by keyword or item number...']"       # Enter submits
+
+[fields]
+Auctioneer = { value = "1ststrike" }
+
+[page]
+# "Search all items" also lists lots of auctions that have ended: same card, but no title link and an
+# empty countdown. Read only cards with a title link (li.trunc-title); a page that shows only ended
+# lots (rendered "Lot #" header, no title link) counts as "no results".
+items = "xpath://div[contains(@class, 'aucbox')][.//li[contains(@class, 'trunc-title')]//a]"
+no_results = ["text:No results were found",
+              "xpath://div[@ui-view='live'][.//div[@class='top-header']/b[contains(., 'Lot #')]][not(.//li[contains(@class, 'trunc-title')]//a)]"]
