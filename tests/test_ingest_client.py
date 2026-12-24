@@ -118,6 +118,50 @@ def test_flusher_triggers_on_5_minute_interval():
         assert captured_reqs[1]["is_final_batch"] is True
 
 
+def test_ingest_client_keeps_retrying_for_the_time_budget_with_heartbeats():
+    calls = [0]
+    down_for = [8]  # the API answers 503 this many times, then works
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls[0] += 1
+        if calls[0] <= down_for[0]:
+            return httpx.Response(503, text="Service Unavailable")
+        body = json.loads(gzip.decompress(request.content).decode("utf-8"))
+        return httpx.Response(200, json={"run_id": body["run_id"], "batch_seq": body["batch_seq"],
+                                         "received_count": 1, "upserted_count": 1})
+
+    now = [0.0]
+    waits: list[float] = []
+    beats: list[str] = []
+
+    def sleep(sec):
+        waits.append(sec)
+        now[0] += sec
+
+    def client(budget):
+        return IngestClient("http://master.local:8000", client=_mock_transport(handler), max_retries=3,
+                            backoff_base_sec=0.5, max_backoff_sec=30, retry_for_sec=budget,
+                            sleep_fn=sleep, clock=lambda: now[0], on_wait=beats.append)
+
+    def send(c):
+        f = BatchFlusher(client=c, run_id="r", pipeline="alldata", site_id=1, site_name="aucto")
+        f.add(LotRecord(lot_no="1", item_name="Pump"))
+        return f.close()
+
+    # Down for 8 answers (~ 1.5 min of waiting): more than 3 retries, but inside the 300 s budget.
+    with client(300) as c:
+        assert len(send(c)) == 1
+    assert calls[0] == 9 and len(beats) == 8 and all(b == "api_retry:/api/v1/ingest/batch" for b in beats)
+    assert waits[:7] == [0.5, 1, 2, 4, 8, 16, 30] and max(waits) == 30  # doubling, capped at 30 s
+
+    # Still down after the budget: the job fails (Temporal retries it later; the keyword stays due).
+    calls[0], now[0], down_for[0] = 0, 0.0, 10_000
+    waits.clear()
+    with client(120) as c, pytest.raises(IngestClientError, match=r"attempts \(\d+s\)"):
+        send(c)
+    assert sum(waits) <= 120
+
+
 def test_ingest_client_retries_5xx_and_fails_fast_on_400():
     attempts = [0]
 

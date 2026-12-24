@@ -44,6 +44,9 @@ class EngineServices:
     save_image: Callable[[str, str, str], str] | None = None  # (img_url, site, lot_no) -> image name
     pulse: Callable[[str], None] | None = None  # heartbeat while working
     make_browser: Callable[[Any], Any] = SeleniumBrowser
+    # False = on a failure, leave Chrome open so the caller can save the page first (the worker's
+    # failure capture does this, then closes Chrome). True = always close it here (CLI, tests).
+    quit_on_error: bool = True
 
 
 @dataclass
@@ -107,11 +110,14 @@ class SiteRunner:
             raise ConfigError(f"{self.config.name}: these settings search, so a keyword is required")
         started = time.monotonic()
         self.browser = self.services.make_browser(self.services.new_driver())
+        ok = False
         try:
             rows = self._collect(keyword)
             frame = self._finish(rows, keyword)
+            ok = True
         finally:
-            self.browser.quit()
+            if ok or self.services.quit_on_error:
+                self.browser.quit()
             self.stats.seconds = time.monotonic() - started
         log.info("site_engine %s keyword=%r: %s", self.config.name, keyword, self.stats.summary())
         return RunResult(raw_count=self.stats.rows, frame=frame, stats=self.stats)

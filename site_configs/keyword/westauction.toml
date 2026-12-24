@@ -5,7 +5,10 @@ start_url = "https://www.westauction.com/search/{keyword}?status=published&statu
 
 [page]
 items = "xpath://li[.//a[starts-with(@href, '/lots/')]]"
-no_results = "text:Nothing Here Yet"
+no_results = [
+    "text:Nothing Here Yet",
+    "xpath://*[starts-with(normalize-space(), '0 Results for')][not(*[starts-with(normalize-space(), '0 Results for')])]",   # seen 2026-12-24 ("Coils")
+]
 settle_seconds = 2
 
 [fields]

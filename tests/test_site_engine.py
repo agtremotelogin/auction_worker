@@ -287,6 +287,23 @@ def test_changed_layout_raises(tmp_path):
         run(load(tmp_path), FakeBrowser([broken]))
 
 
+def test_failed_run_leaves_chrome_open_only_when_asked(tmp_path):
+    broken = [{"css:h3": "title only"}]
+    default = FakeBrowser([broken])
+    with pytest.raises(SiteLayoutError):
+        run(load(tmp_path), default)
+    assert default.quit_called  # CLI / standalone: the engine closes Chrome itself
+
+    for_worker = FakeBrowser([broken])
+    with pytest.raises(SiteLayoutError):
+        run(load(tmp_path), for_worker, quit_on_error=False)
+    assert not for_worker.quit_called  # the worker saves the page, then closes Chrome
+
+    ok = FakeBrowser([[card(1)]])
+    run(load(tmp_path), ok, quit_on_error=False)
+    assert ok.quit_called  # a successful run always closes Chrome
+
+
 def test_blocked_site_raises_blocked_error(tmp_path):
     with pytest.raises(SiteBlockedError):
         run(load(tmp_path), FakeBrowser([[card(1)]], blocked=True))

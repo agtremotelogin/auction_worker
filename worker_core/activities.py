@@ -230,7 +230,11 @@ class WorkerActivities:
 
         try:
             _raise_if_cancelled()
-            with IngestClient(api_url) as ingest_client:
+            with IngestClient(
+                api_url,
+                retry_for_sec=float(self.settings.ingest_retry_seconds),  # ride out an API/DB restart
+                on_wait=_heartbeat_and_track,  # alive for Temporal while waiting; a cancel still stops it
+            ) as ingest_client:
                 stats = execute_scrape_unit_with_adapter(
                     task=task,
                     settings=self.settings,

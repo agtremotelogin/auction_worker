@@ -31,6 +31,9 @@ class WorkerSettings(BaseSettings):
     worker_max_concurrent_activities: int = 2
     ingest_batch_size: int = 500
     ingest_flush_interval_sec: int = 300
+    # How long to keep retrying the Master API when it (or its DB) is down before the job fails.
+    # Repeats are safe: keyword rows are update-or-insert and the API skips re-sent All Data/Cloud rows.
+    ingest_retry_seconds: int = Field(default=300, ge=0)
 
     # Selenium / Chrome settings
     headless: bool = False

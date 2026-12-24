@@ -257,6 +257,9 @@ def run_site_engine(
         is_seen=lambda url: worker_filters.uniqueLotNo(url) == "Available",
         save_image=worker_filters.saveImageInFolder,
         pulse=heartbeat_fn,
+        # On a failure Chrome stays open: driver_execution_scope saves the page (failure capture),
+        # then closes every Chrome it tracks.
+        quit_on_error=False,
     )
     result = SiteRunner(config, services, site_name=task.site_name).run(task.keyword)
     return result.raw_count, result.frame

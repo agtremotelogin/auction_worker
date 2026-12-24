@@ -41,13 +41,27 @@ class IngestClient:
         backoff_base_sec: float = 0.5,
         timeout_sec: float = 30.0,
         sleep_fn: Callable[[float], None] = time.sleep,
+        retry_for_sec: float = 0.0,
+        max_backoff_sec: float = 30.0,
+        on_wait: Callable[[str], None] | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        """`max_retries` retries at least; with `retry_for_sec` > 0 it keeps retrying until that many
+        seconds have passed since the first failure (an API or DB restart is ridden out instead of
+        failing a job whose scraping is already done). Waits double up to `max_backoff_sec`.
+        `on_wait` runs before each wait (the worker passes its heartbeat: Temporal sees the job is
+        alive, and a cancel still stops it).
+        """
         self.base_url = base_url.rstrip("/")
         self._owns_client = client is None
         self._client = client or httpx.Client(base_url=self.base_url, timeout=timeout_sec)
         self.max_retries = max_retries
         self.backoff_base_sec = backoff_base_sec
+        self.retry_for_sec = max(0.0, retry_for_sec)
+        self.max_backoff_sec = max_backoff_sec
         self._sleep = sleep_fn
+        self._on_wait = on_wait
+        self._clock = clock
         self._url_cache: dict[str, bool] = {}
 
     def __enter__(self) -> IngestClient:
@@ -71,7 +85,9 @@ class IngestClient:
         }
 
         last_exc: Exception | None = None
-        for attempt in range(self.max_retries + 1):
+        first_failure: float | None = None
+        attempt = 0
+        while True:
             try:
                 resp = self._client.post(path, content=compressed, headers=headers)
                 if resp.status_code in _RETRYABLE_STATUS_CODES:
@@ -88,19 +104,31 @@ class IngestClient:
                 if isinstance(exc, IngestClientError) and "rejected payload" in str(exc):
                     raise
                 last_exc = exc
-                if attempt < self.max_retries:
-                    logger.warning(
-                        "Transient Master API failure | endpoint=%s attempt=%d/%d error_type=%s",
-                        path,
-                        attempt + 1,
-                        self.max_retries + 1,
-                        type(exc).__name__,
-                    )
-                    self._sleep(self.backoff_base_sec * (2**attempt))
-                    continue
-                break
+                now = self._clock()
+                first_failure = now if first_failure is None else first_failure
+                waited = now - first_failure
+                delay = min(self.max_backoff_sec, self.backoff_base_sec * (2**attempt))
+                if attempt >= self.max_retries and waited + delay > self.retry_for_sec:
+                    break
+                logger.warning(
+                    "Transient Master API failure | endpoint=%s attempt=%d error_type=%s retry_in=%.1fs "
+                    "failing_for=%.0fs/%.0fs",
+                    path,
+                    attempt + 1,
+                    type(exc).__name__,
+                    delay,
+                    waited,
+                    self.retry_for_sec,
+                )
+                if self._on_wait is not None:
+                    self._on_wait(f"api_retry:{path}")
+                self._sleep(delay)
+                attempt += 1
 
-        raise IngestClientError(f"Failed calling {path} after {self.max_retries + 1} attempts: {last_exc}") from last_exc
+        failing_for = self._clock() - first_failure if first_failure is not None else 0.0
+        raise IngestClientError(
+            f"Failed calling {path} after {attempt + 1} attempts ({failing_for:.0f}s): {last_exc}"
+        ) from last_exc
 
     def send_batch(self, req: IngestBatchRequest) -> IngestBatchResponse:
         """Send one batch of normalized lots to `POST /api/v1/ingest/batch`."""
