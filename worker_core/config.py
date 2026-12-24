@@ -34,6 +34,9 @@ class WorkerSettings(BaseSettings):
     # How long to keep retrying the Master API when it (or its DB) is down before the job fails.
     # Repeats are safe: keyword rows are update-or-insert and the API skips re-sent All Data/Cloud rows.
     ingest_retry_seconds: int = Field(default=300, ge=0)
+    # On stop (systemd stop / Ctrl+C): seconds running jobs may still finish before they are handed
+    # back to Temporal (run again on another worker after ~15 s). Keep below systemd TimeoutStopSec.
+    worker_shutdown_grace_sec: int = Field(default=10, ge=0)
 
     # Selenium / Chrome settings
     headless: bool = False

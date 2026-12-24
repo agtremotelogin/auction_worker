@@ -580,3 +580,25 @@ def test_clock_countdown_and_weekday_hooks():
     assert weekday_to_date("Wednesday at 23:00", now) == "12/23/2026"  # today's name = today
     assert weekday_to_date("Tomorrow 10:00", now) == "12/24/2026"
     assert weekday_to_date("20 Jan at 20:47", now) == ""
+
+
+def test_a_stop_request_is_never_swallowed_by_the_engine():
+    from site_engine.browser import SeleniumBrowser
+
+    class CancelledError(Exception):  # same name as Temporal's cancel / worker-stop error
+        pass
+
+    class Driver:
+        def __init__(self, exc):
+            self.exc = exc
+
+        def find_elements(self, by, value):
+            raise self.exc
+
+        def set_page_load_timeout(self, *_):
+            pass
+
+    loc = parse_locator("css:div.lot")
+    assert SeleniumBrowser(Driver(RuntimeError("stale element"))).find_all(loc) == []  # page noise: swallowed
+    with pytest.raises(CancelledError):
+        SeleniumBrowser(Driver(CancelledError("worker stopping"))).find_all(loc)  # a stop: passed on

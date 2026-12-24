@@ -11,7 +11,7 @@ import logging
 import time
 from typing import Any, Callable
 
-from site_engine.errors import SiteBlockedError, SiteLayoutError
+from site_engine.errors import SiteBlockedError, SiteLayoutError, is_stop_request
 from site_engine.locator import Locator
 
 log = logging.getLogger("site_engine")
@@ -39,7 +39,9 @@ class SeleniumBrowser:
             after = driver.get_window_size()
             if after["width"] < before["width"] or after["height"] < before["height"]:
                 driver.set_window_size(before["width"], before["height"])
-        except Exception:  # noqa: BLE001 - not supported in every mode
+        except Exception as _exc:  # noqa: BLE001 - not supported in every mode
+            if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                raise
             pass
 
     # ---- navigation -------------------------------------------------------------------------
@@ -51,7 +53,9 @@ class SeleniumBrowser:
     def current_url(self) -> str:
         try:
             return str(self.driver.current_url)
-        except Exception:  # noqa: BLE001 - a dead browser must not hide the real error
+        except Exception as _exc:  # noqa: BLE001 - a dead browser must not hide the real error
+            if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                raise
             return ""
 
     def pause(self, seconds: float) -> None:
@@ -61,7 +65,9 @@ class SeleniumBrowser:
     def quit(self) -> None:
         try:
             self.driver.quit()
-        except Exception:  # noqa: BLE001
+        except Exception as _exc:  # noqa: BLE001
+            if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                raise
             pass
 
     # ---- finding and reading ----------------------------------------------------------------
@@ -71,6 +77,8 @@ class SeleniumBrowser:
         try:
             return list(scope.find_elements(by, value))
         except Exception as exc:  # noqa: BLE001 - stale element or invalid selector
+            if is_stop_request(exc):  # a stop/cancel is never swallowed
+                raise
             if "invalid selector" in str(exc).lower():
                 raise SiteLayoutError(f"invalid selector {locator}: {str(exc).splitlines()[0]}") from None
             return []
@@ -89,7 +97,9 @@ class SeleniumBrowser:
                     value = el.get_attribute(locator.attr)
                 else:
                     value = el.text or el.get_attribute("textContent")
-            except Exception:  # noqa: BLE001 - element went stale while reading
+            except Exception as _exc:  # noqa: BLE001 - element went stale while reading
+                if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                    raise
                 continue
             if value is not None and str(value).strip():
                 return str(value)
@@ -110,7 +120,9 @@ class SeleniumBrowser:
         if cards:
             try:
                 ends = f"{self._card_key(cards[0])}|{self._card_key(cards[-1])}"
-            except Exception:  # noqa: BLE001 - re-rendering right now: report "changed"
+            except Exception as _exc:  # noqa: BLE001 - re-rendering right now: report "changed"
+                if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                    raise
                 ends = f"stale@{time.monotonic()}"
         return f"{len(cards)}|{self.current_url}|{ends}"
 
@@ -139,7 +151,9 @@ class SeleniumBrowser:
             try:
                 if condition():
                     return True
-            except Exception:  # noqa: BLE001 - page is re-rendering
+            except Exception as _exc:  # noqa: BLE001 - page is re-rendering
+                if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                    raise
                 pass
             if time.monotonic() >= deadline:
                 return False
@@ -174,10 +188,14 @@ class SeleniumBrowser:
                     return False
                 try:
                     el.click()
-                except Exception:  # noqa: BLE001 - covered by an overlay: use a JS click
+                except Exception as _exc:  # noqa: BLE001 - covered by an overlay: use a JS click
+                    if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                        raise
                     self.driver.execute_script("arguments[0].click();", el)
                 return True
-            except Exception:  # noqa: BLE001 - stale; try the next match
+            except Exception as _exc:  # noqa: BLE001 - stale; try the next match
+                if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                    raise
                 continue
         return False
 
@@ -191,7 +209,9 @@ class SeleniumBrowser:
         self._scroll_into_view(el)
         try:
             el.clear()
-        except Exception:  # noqa: BLE001
+        except Exception as _exc:  # noqa: BLE001
+            if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                raise
             pass
         el.send_keys(text)
         if submit is None:
@@ -219,7 +239,9 @@ class SeleniumBrowser:
                         if self.click(loc):
                             clicked += 1
                             log.debug("closed popup %s in frame %s", loc, frame_loc)
-                except Exception:  # noqa: BLE001 - the frame went away while we looked
+                except Exception as _exc:  # noqa: BLE001 - the frame went away while we looked
+                    if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                        raise
                     pass
                 finally:
                     self.driver.switch_to.default_content()
@@ -240,7 +262,9 @@ class SeleniumBrowser:
     def block_reason(self, title_only: bool = False) -> str | None:
         try:
             title = (self.driver.title or "").lower()
-        except Exception:  # noqa: BLE001
+        except Exception as _exc:  # noqa: BLE001
+            if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                raise
             return None
         for marker in _BLOCK_TITLES:
             if marker in title:
@@ -250,7 +274,9 @@ class SeleniumBrowser:
         try:
             body = (self.driver.execute_script(
                 "return document.body ? document.body.innerText.slice(0, 3000) : '';") or "").lower()
-        except Exception:  # noqa: BLE001
+        except Exception as _exc:  # noqa: BLE001
+            if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                raise
             return None
         for marker in _BLOCK_TEXTS:
             if marker in body:
@@ -261,7 +287,9 @@ class SeleniumBrowser:
     def _scroll_into_view(self, el: Any) -> None:
         try:
             self.driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", el)
-        except Exception:  # noqa: BLE001
+        except Exception as _exc:  # noqa: BLE001
+            if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                raise
             pass
 
     @staticmethod
@@ -276,12 +304,16 @@ class SeleniumBrowser:
             if not el.is_enabled() or marked(el):
                 return True
             return marked(el.find_element("xpath", ".."))
-        except Exception:  # noqa: BLE001
+        except Exception as _exc:  # noqa: BLE001
+            if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                raise
             return False
 
 
 def _safe(fn: Callable[[], Any]) -> Any:
     try:
         return fn()
-    except Exception:  # noqa: BLE001
+    except Exception as _exc:  # noqa: BLE001
+        if is_stop_request(_exc):  # a stop/cancel is never swallowed
+            raise
         return False

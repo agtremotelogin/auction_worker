@@ -6,6 +6,9 @@ import contextlib
 import contextvars
 import os
 import shutil
+import signal
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any, Callable
@@ -45,15 +48,71 @@ class DriverExecutionState:
             self.heartbeat_fn(label)
 
     def cleanup(self) -> None:
+        quit_failed = False
         for drv in self.drivers:
-            if getattr(drv, "_worker_quit", False):
-                continue  # the scraper already closed this Chrome itself
-            with contextlib.suppress(Exception):
-                drv.quit()
+            if not getattr(drv, "_worker_quit", False) and _chromedriver_gone(drv):
+                drv._worker_quit = drv._worker_quit_failed = True  # quit() would only retry for ~15s
+            if not getattr(drv, "_worker_quit", False):  # skip Chromes the scraper already closed
+                with contextlib.suppress(Exception):
+                    drv.quit()
+            quit_failed = quit_failed or getattr(drv, "_worker_quit_failed", False)
         self.drivers.clear()
+        if quit_failed:
+            # chromedriver was gone (crashed or killed), so quit() could not reach Chrome.
+            # Close the Chrome that uses this job's own temp profile; no other Chrome is touched.
+            for tmp_dir in self.temp_dirs:
+                with contextlib.suppress(Exception):
+                    kill_chrome_using_profile(tmp_dir)
         for tmp_dir in self.temp_dirs:
             shutil.rmtree(tmp_dir, ignore_errors=True)
         self.temp_dirs.clear()
+
+
+def _chromedriver_gone(drv: Any) -> bool:
+    """True when this driver's chromedriver process has already exited."""
+    try:
+        return drv.service.process.poll() is not None
+    except Exception:
+        return False  # unknown (e.g. a test double): just try quit()
+
+
+def kill_chrome_using_profile(profile_dir: str) -> int:
+    """Kill the processes whose command line names `profile_dir`; return how many were found.
+
+    Only used for the job's own temp profile (auction_chrome_*), so it never closes a person's Chrome.
+    """
+    if "auction_chrome_" not in profile_dir:
+        return 0  # safety: never sweep for a profile folder this worker did not create
+    marker = profile_dir  # unique random folder name; Windows quotes it, Linux helpers rewrite argv
+    me = {os.getpid(), os.getppid()}  # never this worker (or its launcher), whatever its command line
+    if sys.platform == "win32":
+        script = (
+            "$m = $env:AUCTION_CHROME_PROFILE_ARG; $skip = $env:AUCTION_SKIP_PIDS -split ','; $n = 0; "
+            "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'chrom' -and "
+            "$_.CommandLine -and $_.CommandLine.Contains($m) -and ($skip -notcontains [string]$_.ProcessId) } | "
+            "ForEach-Object { $n++; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; $n"
+        )
+        done = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            env={**os.environ, "AUCTION_CHROME_PROFILE_ARG": marker, "AUCTION_SKIP_PIDS": ",".join(map(str, me))},
+            capture_output=True, text=True, timeout=30,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        return int(done.stdout.strip() or 0)
+    found = 0
+    for proc in Path("/proc").glob("[0-9]*"):
+        if int(proc.name) in me:
+            continue
+        try:
+            name = (proc / "comm").read_text(errors="replace")
+            cmdline = (proc / "cmdline").read_bytes()
+        except OSError:
+            continue  # process ended or is not ours to read
+        if "chrom" in name.lower() and marker.encode() in cmdline:
+            found += 1
+            with contextlib.suppress(OSError):
+                os.kill(int(proc.name), signal.SIGKILL)
+    return found
 
 
 def get_driver_state() -> DriverExecutionState | None:
@@ -147,6 +206,9 @@ def install_selenium_compat(
             # (a second quit retries against a dead chromedriver for ~12s).
             try:
                 return orig_quit(self)
+            except Exception:
+                self._worker_quit_failed = True  # chromedriver gone: Chrome may still be running
+                raise
             finally:
                 self._worker_quit = True
 

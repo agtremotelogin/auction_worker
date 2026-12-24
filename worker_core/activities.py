@@ -56,6 +56,30 @@ def _raise_if_cancelled() -> None:
         raise CancelledError("Activity cancelled via Temporal")
 
 
+def _worker_stopping() -> bool:
+    """True when THIS worker is shutting down (deploy / restart / Ctrl+C)."""
+    try:
+        return activity.in_activity() and activity.is_worker_shutdown()
+    except RuntimeError:  # no real Temporal activity context (direct calls, tests)
+        return False
+
+
+def _worker_shutdown_error() -> ApplicationError:
+    """Retryable: Temporal runs the job again on another worker after the normal retry wait (~15 s)
+    instead of waiting for the 15-minute heartbeat timeout. Not a site failure."""
+    return ApplicationError(
+        "Worker is shutting down; the job is handed back to Temporal to run again",
+        type="WorkerShutdown",
+        non_retryable=False,
+    )
+
+
+def _handed_back_if_worker_stopping(exc: CancelledError) -> Exception:
+    """The error to end a cancelled job with: a cancel from Temporal (UI / workflow) stays a cancel;
+    a cancel because this worker is stopping hands the job back."""
+    return _worker_shutdown_error() if _worker_stopping() else exc
+
+
 def _safe_heartbeat(detail: str) -> None:
     """Emit a Temporal activity heartbeat and abort immediately if cancelled."""
     if detail.startswith("nav:"):
@@ -179,11 +203,18 @@ class WorkerActivities:
                 _raise_if_cancelled()
                 urls = [str(u).strip() for u in (raw_urls or []) if u and str(u).strip()]
                 return SubLinkDiscoveryResult(urls=urls)
-        except CancelledError:
-            raise
+        except CancelledError as exc:
+            err = _handed_back_if_worker_stopping(exc)
+            if err is exc:
+                raise
+            logger.warning("Worker stopping: sub-link discovery handed back to Temporal | site=%s", task.site_name)
+            raise err from None
         except ApplicationError:
             raise
         except Exception as exc:
+            if _worker_stopping():  # e.g. Chrome got the stop signal too: not a site failure
+                logger.warning("Worker stopping: sub-link discovery handed back (%s) | site=%s", type(exc).__name__, task.site_name)
+                raise _worker_shutdown_error() from None
             state = get_driver_state()
             logger.exception(
                 "Sub-link discovery failed | site=%s script=%s",
@@ -253,11 +284,22 @@ class WorkerActivities:
                 batches_sent=stats.batches_sent,
                 status="completed" if stats.filtered_count > 0 else "no_data",
             )
-        except CancelledError:
-            raise
+        except CancelledError as exc:
+            err = _handed_back_if_worker_stopping(exc)
+            if err is exc:
+                raise
+            logger.warning(
+                "Worker stopping: job handed back to Temporal | site=%s keyword=%s", task.site_name, task.keyword
+            )
+            raise err from None
         except ApplicationError:
             raise
         except Exception as exc:
+            if _worker_stopping():  # e.g. Chrome got the stop signal too: not a site failure
+                logger.warning(
+                    "Worker stopping: job handed back (%s) | site=%s keyword=%s", type(exc).__name__, task.site_name, task.keyword
+                )
+                raise _worker_shutdown_error() from None
             logger.exception(
                 "Scrape unit failed | pipeline=%s site=%s keyword=%s",
                 task.pipeline,

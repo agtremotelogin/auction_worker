@@ -21,7 +21,7 @@ import pandas as pd
 
 from site_engine.browser import SeleniumBrowser
 from site_engine.config import SiteConfig
-from site_engine.errors import ConfigError, SiteLayoutError
+from site_engine.errors import ConfigError, SiteLayoutError, is_stop_request
 from site_engine.fields import read_fields
 from site_engine.paging import PagingContext, adds_to_same_page, advance
 
@@ -313,6 +313,8 @@ class SiteRunner:
             except SiteLayoutError:
                 raise  # blocked mid-run: stop, the run can't be trusted
             except Exception as exc:  # noqa: BLE001 - one bad lot page must not lose the others
+                if is_stop_request(exc):  # a stop/cancel is never swallowed
+                    raise
                 self.stats.detail_errors += 1
                 log.warning("%s: detail page failed for %s: %s", self.config.name, known.get("URL"), exc)
             out.append(row)
@@ -327,6 +329,8 @@ class SiteRunner:
         try:
             return self.services.save_image(img, self.site_name, lot) or NO_IMAGE
         except Exception as exc:  # noqa: BLE001 - an image must never fail the lot
+            if is_stop_request(exc):  # a stop/cancel is never swallowed
+                raise
             log.debug("image download failed for %s: %s", img, exc)
             return NO_IMAGE
 

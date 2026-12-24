@@ -327,3 +327,55 @@ def test_patched_quit_marks_driver_even_if_quit_fails():
     with contextlib.suppress(Exception):
         drv.quit()
     assert getattr(drv, "_worker_quit", False) is True
+
+
+def test_cleanup_closes_chrome_left_behind_when_chromedriver_died(monkeypatch, tmp_path):
+    from worker_core import driver_compat
+    from worker_core.driver_compat import DriverExecutionState
+
+    swept: list[str] = []
+    monkeypatch.setattr(driver_compat, "kill_chrome_using_profile", lambda d: swept.append(d) or 8)
+
+    class DeadService:
+        class process:  # noqa: N801 - mimics subprocess.Popen
+            @staticmethod
+            def poll():
+                return 1  # chromedriver already exited
+
+    class Driver:
+        def __init__(self, service=None) -> None:
+            self.quit_calls = 0
+            if service:
+                self.service = service
+
+        def quit(self) -> None:
+            self.quit_calls += 1
+
+    healthy_profile = tmp_path / "auction_chrome_ok"
+    orphan_profile = tmp_path / "auction_chrome_orphan"
+
+    state = DriverExecutionState()
+    healthy = Driver()
+    state.drivers.append(healthy)
+    state.temp_dirs.append(str(healthy_profile))
+    state.cleanup()
+    assert healthy.quit_calls == 1 and swept == []  # normal case: plain quit, no process sweep
+
+    state = DriverExecutionState()
+    orphaned = Driver(DeadService())
+    state.drivers.append(orphaned)
+    state.temp_dirs.append(str(orphan_profile))
+    state.cleanup()
+    assert orphaned.quit_calls == 0  # no ~15s of retries against a dead chromedriver
+    assert swept == [str(orphan_profile)]  # Chrome with this job's profile is closed instead
+
+
+def test_chrome_sweep_only_touches_the_workers_own_temp_profiles(monkeypatch):
+    import subprocess
+
+    from worker_core.driver_compat import kill_chrome_using_profile
+
+    calls: list = []
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append((a, k)))
+    assert kill_chrome_using_profile(r"C:\Users\me\AppData\Local\Google\Chrome\User Data") == 0
+    assert calls == []  # a normal Chrome profile is never swept

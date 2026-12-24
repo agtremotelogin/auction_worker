@@ -25,3 +25,13 @@ class SiteLayoutError(SiteEngineError):
 
 class SiteBlockedError(SiteLayoutError):
     """The site answered with a bot check or block page instead of content."""
+
+
+def is_stop_request(exc: BaseException) -> bool:
+    """True for a stop/cancel from the host (Temporal's CancelledError: job cancelled or worker stopping).
+
+    The engine catches broad errors in many places (stale elements, a bad lot page); those handlers
+    must re-raise this one so a stop ends the run at once. Checked by name: the engine has no
+    Temporal dependency.
+    """
+    return type(exc).__name__ == "CancelledError"

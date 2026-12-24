@@ -270,6 +270,96 @@ def cancel_site(keyword, site_link_url, a, b):
         kw_worker.discover_sub_links(sub_task)
 
 
+def test_job_cancelled_by_worker_stop_is_handed_back_as_retryable(tmp_path: Path, monkeypatch):
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    (scripts / "stop_site.py").write_text(
+        """
+from filterScripts import uniqueLotNo
+
+def stop_site(keyword, site_link_url, a, b):
+    uniqueLotNo("https://example.com/lot/1")
+    raise AssertionError("Scraper should have aborted when the worker stopped")
+""",
+        encoding="utf-8",
+    )
+    state = {"cancelled": False, "quit_called": False}
+
+    class FakeDriver:
+        def quit(self):
+            state["quit_called"] = True
+
+    def _heartbeat(_detail):
+        st = activities_mod.get_driver_state()
+        if st is not None and not st.drivers:
+            st.drivers.append(FakeDriver())
+        state["cancelled"] = True  # the worker is stopping: Temporal cancels the running job
+
+    monkeypatch.setattr(activities_mod.activity, "in_activity", lambda: True)
+    monkeypatch.setattr(activities_mod.activity, "is_cancelled", lambda: state["cancelled"])
+    monkeypatch.setattr(activities_mod.activity, "is_worker_shutdown", lambda: True)
+    monkeypatch.setattr(activities_mod.activity, "heartbeat", _heartbeat)
+
+    kw_worker = WorkerActivities(allowed_pipeline="keyword", settings=WorkerSettings(_env_file=None, worker_root_dir=tmp_path))
+    task = ScrapeUnitTask(
+        contract_version=CONTRACT_VERSION, run_id="run-stop-1", pipeline="keyword", site_id=9, site_name="stop_site",
+        site_category=None, script_folder="Scripts", script_name="stop_site.py", keyword="Lathe",
+    )
+    with pytest.raises(ApplicationError) as err:
+        kw_worker.execute_scrape_unit(task)
+    assert err.value.type == "WorkerShutdown" and not err.value.non_retryable  # Temporal runs it again soon
+    assert state["quit_called"] is True  # Chrome closed
+
+    # Any other error while the worker is stopping (e.g. Chrome got the stop signal too) is not a
+    # site failure: the job is handed back the same way.
+    (scripts / "dead_chrome.py").write_text(
+        "def dead_chrome(keyword, site_link_url, a, b):\n    raise RuntimeError('chrome not reachable')\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(activities_mod.activity, "is_cancelled", lambda: False)
+    dead = ScrapeUnitTask(
+        contract_version=CONTRACT_VERSION, run_id="run-stop-2", pipeline="keyword", site_id=9, site_name="dead_chrome",
+        site_category=None, script_folder="Scripts", script_name="dead_chrome.py", keyword="Lathe",
+    )
+    with pytest.raises(ApplicationError) as err2:
+        kw_worker.execute_scrape_unit(dead)
+    assert err2.value.type == "WorkerShutdown" and not err2.value.non_retryable
+
+
+def test_stop_signal_shuts_the_worker_down_politely(monkeypatch):
+    import asyncio
+    import signal
+
+    from worker_core import runner
+
+    handlers = {}
+    monkeypatch.setattr(runner.signal, "signal", lambda sig, h: handlers.__setitem__(sig, h))
+
+    class FakeWorker:
+        def __init__(self):
+            self.stopped = asyncio.Event()
+            self.shutdown_called = False
+
+        async def run(self):
+            await self.stopped.wait()
+
+        async def shutdown(self):
+            self.shutdown_called = True
+            self.stopped.set()
+
+    async def scenario():
+        w = FakeWorker()
+        task = asyncio.create_task(runner.run_until_stopped(w, grace_sec=10))
+        await asyncio.sleep(0)
+        handlers[signal.SIGTERM](signal.SIGTERM)  # systemd stop
+        await asyncio.wait_for(task, timeout=5)
+        return w
+
+    w = asyncio.run(scenario())
+    assert w.shutdown_called
+    assert handlers[signal.SIGTERM] is signal.SIG_DFL  # a second stop signal kills at once
+
+
 def test_step_error_payload_is_bounded_for_temporal_size_limit(tmp_path: Path):
     scripts = tmp_path / "Scripts"
     scripts.mkdir()
