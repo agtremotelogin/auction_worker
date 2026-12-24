@@ -379,3 +379,22 @@ def test_chrome_sweep_only_touches_the_workers_own_temp_profiles(monkeypatch):
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append((a, k)))
     assert kill_chrome_using_profile(r"C:\Users\me\AppData\Local\Google\Chrome\User Data") == 0
     assert calls == []  # a normal Chrome profile is never swept
+
+
+def test_each_worker_on_a_vm_gets_its_own_log_file(tmp_path):
+    from worker_core import worker_logging as wl
+
+    wl._CLAIMED_SLOTS.clear()
+    first = wl.claim_log_slot(tmp_path, "keyword")
+    assert wl.claim_log_slot(tmp_path, "keyword") == first == 1  # same worker again: same file
+
+    held_by_worker_1 = wl._CLAIMED_SLOTS.pop(f"{tmp_path.resolve()}|keyword")  # pretend it's another process
+    assert wl.claim_log_slot(tmp_path, "keyword") == 2  # a second worker running -> file -2
+    assert wl.claim_log_slot(tmp_path, "alldata") == 1  # other pipelines count on their own
+
+    wl._CLAIMED_SLOTS.clear()
+    held_by_worker_1[1].close()  # worker 1 stopped -> its number is free again
+    assert wl.claim_log_slot(tmp_path, "keyword") == 1
+    for _, lock_file in wl._CLAIMED_SLOTS.values():
+        lock_file.close()
+    wl._CLAIMED_SLOTS.clear()

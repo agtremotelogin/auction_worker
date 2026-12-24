@@ -6,6 +6,8 @@ import contextvars
 import functools
 import logging
 import logging.handlers
+import os
+import sys
 from pathlib import Path
 from typing import Any, Callable
 
@@ -108,11 +110,53 @@ def _get_activity_attempt() -> str:
     return "1"
 
 
+_MAX_LOG_SLOTS = 100
+_CLAIMED_SLOTS: dict[str, tuple[int, Any]] = {}  # "<dir>|<pipeline>" -> (slot, open lock file)
+
+
+def _try_lock(lock_file: Any) -> bool:
+    """Take an exclusive, non-blocking lock; the OS frees it when this process ends."""
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+
+            msvcrt.locking(lock_file.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+def claim_log_slot(log_dir: Path, pipeline: str) -> int:
+    """Give this worker process its own log number: 1 for the first worker running, then 2, 3...
+
+    Several workers of one pipeline on one VM must not share a rotating log file (rotation by one
+    worker would lose or misplace the others' lines). A stopped or crashed worker frees its number,
+    so a restart reuses it and log files do not pile up.
+    """
+    key = f"{log_dir.resolve()}|{pipeline}"
+    if key in _CLAIMED_SLOTS:  # logging set up again in the same process: keep the same file
+        return _CLAIMED_SLOTS[key][0]
+    for slot in range(1, _MAX_LOG_SLOTS + 1):
+        lock_file = open(log_dir / f".worker-{pipeline}-{slot}.lock", "a+b")  # noqa: SIM115 - held open
+        if _try_lock(lock_file):
+            _CLAIMED_SLOTS[key] = (slot, lock_file)  # keep it open: closing it frees the number
+            return slot
+        lock_file.close()
+    return os.getpid()  # more than 100 workers on one VM: fall back to a unique number
+
+
 def configure_worker_logging(pipeline: str, settings: WorkerSettings) -> Path:
-    """Configure console and bounded rotating file logs for one worker process."""
+    """Configure console and bounded rotating file logs for one worker process.
+
+    Each worker on the VM gets its own file: logs/worker-<pipeline>-1.log, -2.log, ...
+    """
     log_dir = Path(settings.worker_log_dir or settings.worker_root_dir / "logs").expanduser()
     log_dir.mkdir(parents=True, exist_ok=True)
-    log_path = log_dir / f"worker-{pipeline}.log"
+    log_path = log_dir / f"worker-{pipeline}-{claim_log_slot(log_dir, pipeline)}.log"
 
     root = logging.getLogger()
     root.setLevel(logging.INFO)

@@ -35,11 +35,13 @@ To scale horizontally, deploy more Windows VMs running the desired `worker_*.py`
 
 ## Local Worker Logs
 
-Each worker writes to the console and to a local rotating log file on that VM. By default, files are stored in `logs/` under the worker repository:
+Each worker writes to the console and to a local rotating log file on that VM. By default, files are stored in `logs/` under the worker repository, one file per running worker:
 
-* `logs/worker-keyword.log`
-* `logs/worker-alldata.log`
-* `logs/worker-cloud.log`
+* `logs/worker-keyword-1.log`, `logs/worker-keyword-2.log`, ... (1 = first keyword worker running, 2 = second, ...)
+* `logs/worker-alldata-1.log`, ...
+* `logs/worker-cloud-1.log`, ...
+
+The number is picked automatically (a small `.lock` file per number): start 3 workers with the same command and they write to `-1`, `-2` and `-3`. A stopped worker frees its number and the next one started reuses it. The first log line says which file a worker uses.
 
 Set `WORKER_LOG_DIR` to use another local folder. Each file rotates at 10 MiB by default and keeps 10 backups (`.log.1`, `.log.2`, and so on). Configure the limit with `WORKER_LOG_MAX_BYTES` and `WORKER_LOG_BACKUP_COUNT`. The `logs/` directory is excluded from Git. Worker-added records include activity lifecycle, run/site/keyword/attempt context, scrape counts, and exception tracebacks; they do not intentionally include lot payloads or credential values. Legacy scraper modules may emit their own messages, so review any custom scraper logging before handling the files as sensitive operational data.
 
