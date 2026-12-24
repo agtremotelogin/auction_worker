@@ -1,0 +1,33 @@
+# The Auction Team (Fruita, Colorado). Replaces Scripts/theauctionteam.py.
+# The site moved to new auction software (late 2026): the old "lot-tile" search link is a 404
+# and the Cloudflare check is gone. Site-wide lot search by address, 100 per page.
+# Exact end time from the card's timestamp (milliseconds); Location and Description from the
+# lot page, as legacy.
+start_url = "https://www.theauctionteam.com/search?page=1&pageSize=100&search={keyword}"
+
+[page]
+items = "css:div.lotList div.lot[data-lotid]"
+no_results = "css:p.no-lots-found"                                   # "No Lots Found"
+
+[fields]
+URL = { find = "css:a.enterLot @href", required = true }
+Item_Name = { find = "css:div.lot-title span.title", required = true }
+Lot_No = { find = "css:div.lot-title span.lot-number", regex = '(?i)lot\s*([^:\s]+)' }   # "Lot 197:"
+Img_URL = "css:img.lot-img @src"
+AuctionDate = { find = "css:div.end-time time @datetime", hook = "unix_time_to_date" }
+Auction_Type = { value = "For Auction" }
+Auctioneer = { value = "theauctionteam" }
+
+[paging]
+type = "url_param"
+url = "https://www.theauctionteam.com/search?page={page}&pageSize=100&search={keyword}"
+
+[detail]
+wait_for = "css:div.moreDetails"
+
+[detail.fields]
+Location = [
+    "xpath://div[contains(@class,'dynamic-field-display')][span[@class='field-label']='Location']/span[@class='field-value']",
+    "xpath://iframe[contains(@class,'lotLocationMap')]/preceding-sibling::div[1]",   # "Item Location" tab
+]
+Description = "css:div.moreDetails div.tab-pane.active div.tab-content"   # "Details" tab; often empty
