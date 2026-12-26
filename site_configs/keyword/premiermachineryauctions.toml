@@ -1,0 +1,16 @@
+# Premier Machinery Auctions - BidWrangler platform. Replaces Scripts/premiermachineryauctions.py
+# (its old site premiermachineryauctions.net no longer answers; the company moved to .com).
+extends = "platforms/bidwrangler"
+start_url = "https://www.premiermachineryauctions.com/"
+
+[page]
+items = "xpath://div[contains(@class, 'margin-bottom-40') and contains(@class, 'row')][.//h2/a]"
+
+[fields]
+Description = "css:div.margin-bottom-10"
+Auctioneer = { value = "premiermachineryauctions" }
+# The card shows the auction's end date without a year ("Jan 21"); the hook picks the year.
+AuctionDate = { find = "css:span.auction-date-overlay", hook = "month_day_to_date" }
+
+# Location comes from the lot page (a#bw_location, set by the platform file).
+# Note: the home page never finishes loading; the engine's 60 s page limit then reads it as it is.
