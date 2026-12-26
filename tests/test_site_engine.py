@@ -602,3 +602,62 @@ def test_a_stop_request_is_never_swallowed_by_the_engine():
     assert SeleniumBrowser(Driver(RuntimeError("stale element"))).find_all(loc) == []  # page noise: swallowed
     with pytest.raises(CancelledError):
         SeleniumBrowser(Driver(CancelledError("worker stopping"))).find_all(loc)  # a stop: passed on
+
+
+def test_server_error_pages_are_reported_as_site_down_not_layout_change():
+    from site_engine.browser import SeleniumBrowser
+    from site_engine.errors import SiteDownError
+
+    class Driver:
+        def __init__(self, title):
+            self.title, self.current_url = title, "https://example.com/search"
+
+        def execute_script(self, *_):
+            return ""
+
+    def check(title):
+        browser = SeleniumBrowser.__new__(SeleniumBrowser)  # skip window sizing
+        browser.driver = Driver(title)
+        browser.raise_if_blocked(title_only=True)
+
+    for down in ("taylorandmartin.com | 526: Invalid SSL certificate", "502 Bad Gateway",
+                 "503 Service Temporarily Unavailable", "example.com | 522: Connection timed out"):
+        with pytest.raises(SiteDownError, match="down or broken"):
+            check(down)
+    for normal in ("500 Trucks for sale | Example Auctions", "Search results: truck", ""):
+        check(normal)  # normal pages are not mistaken for an outage
+    with pytest.raises(SiteBlockedError):
+        check("Just a moment...")  # a bot check is still "blocked"
+
+
+def test_a_page_that_never_finishes_loading_is_used_after_the_limit():
+    from selenium.common.exceptions import TimeoutException
+
+    from site_engine import browser as browser_mod
+
+    calls = []
+
+    class Driver:
+        title, current_url = "Lots", "https://example.com"
+
+        def set_page_load_timeout(self, sec):
+            calls.append(("limit", sec))
+
+        def get_window_size(self):
+            return {"width": 1920, "height": 1080}
+
+        def maximize_window(self):
+            pass
+
+        def get(self, url):
+            raise TimeoutException("still loading")
+
+        def execute_script(self, script, *_):
+            calls.append(("script", script))
+            return ""
+
+    b = browser_mod.SeleniumBrowser(Driver())
+    b.open("https://example.com/search")  # no error: carry on with what has loaded
+    assert ("limit", browser_mod.PAGE_LOAD_LIMIT_SEC) in calls
+    assert browser_mod.PAGE_LOAD_LIMIT_SEC < 120  # under Selenium's own call timeout
+    assert ("script", "window.stop();") in calls

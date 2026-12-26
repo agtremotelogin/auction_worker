@@ -8,10 +8,11 @@ Waits are explicit (poll until something appears), never long fixed sleeps.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from typing import Any, Callable
 
-from site_engine.errors import SiteBlockedError, SiteLayoutError, is_stop_request
+from site_engine.errors import SiteBlockedError, SiteDownError, SiteLayoutError, is_stop_request
 from site_engine.locator import Locator
 
 log = logging.getLogger("site_engine")
@@ -23,7 +24,18 @@ _BLOCK_TITLES = ("just a moment", "attention required", "access denied", "reques
 _BLOCK_TEXTS = ("verify you are human", "confirm you are human", "performing security verification", "request blocked",
                 "the request is blocked",
                 "the request could not be satisfied", "checking your browser", "access denied")
+# Server error pages: the site is down or broken, not changed and not blocking us.
+# "example.com | 526: Invalid SSL certificate" (Cloudflare 52x), "502 Bad Gateway", "503 Service Unavailable".
+_DOWN_TITLE = re.compile(
+    r"\|\s*5\d\d:|bad gateway|service (temporarily )?unavailable|gateway time-?out"
+    r"|web server is down|internal server error",
+    re.IGNORECASE,
+)
 _POLL = 0.4
+# Stop waiting for a page to finish loading after this long and use what has loaded so far.
+# Must stay well under Selenium's own 120 s call timeout: past that, Selenium gives up with a
+# ReadTimeoutError (and retries the stuck call), costing up to 5 minutes for one page.
+PAGE_LOAD_LIMIT_SEC = 60
 
 
 class SeleniumBrowser:
@@ -31,6 +43,11 @@ class SeleniumBrowser:
 
     def __init__(self, driver: Any) -> None:
         self.driver = driver
+        try:
+            driver.set_page_load_timeout(PAGE_LOAD_LIMIT_SEC)
+        except Exception as _exc:  # noqa: BLE001 - a test double may not support it
+            if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                raise
         # Like the legacy scripts: some sites change layout when small. Headless Chrome "maximizes"
         # to 800x600, so keep the starting size (1920x1080 from the driver factory) if it was bigger.
         try:
@@ -46,7 +63,16 @@ class SeleniumBrowser:
 
     # ---- navigation -------------------------------------------------------------------------
     def open(self, url: str) -> None:
-        self.driver.get(url)
+        from selenium.common.exceptions import TimeoutException
+
+        try:
+            self.driver.get(url)
+        except TimeoutException:
+            # Some sites never finish loading (a stuck ad, tracker or chat widget) although the
+            # lots are already on the page. Stop the loading and carry on: the normal waits for
+            # lot cards / "no results" then decide whether the page is usable.
+            log.warning("page still loading after %ss, using what has loaded: %s", PAGE_LOAD_LIMIT_SEC, url)
+            _safe(lambda: self.driver.execute_script("window.stop();"))
         self.raise_if_blocked(title_only=True)
 
     @property
@@ -255,9 +281,22 @@ class SeleniumBrowser:
 
     # ---- block detection --------------------------------------------------------------------
     def raise_if_blocked(self, title_only: bool = False) -> None:
+        down = self.down_reason()
+        if down:
+            raise SiteDownError(f"site is down or broken ({down}) at {self.current_url}")
         reason = self.block_reason(title_only)
         if reason:
             raise SiteBlockedError(f"site blocked the browser ({reason}) at {self.current_url}")
+
+    def down_reason(self) -> str | None:
+        """The page title of a server error page (e.g. "526: Invalid SSL certificate"), else None."""
+        try:
+            title = (self.driver.title or "").strip()
+        except Exception as _exc:  # noqa: BLE001
+            if is_stop_request(_exc):  # a stop/cancel is never swallowed
+                raise
+            return None
+        return title if _DOWN_TITLE.search(title) else None
 
     def block_reason(self, title_only: bool = False) -> str | None:
         try:

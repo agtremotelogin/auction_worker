@@ -6,6 +6,8 @@ says *what kind* of problem it is:
 * ConfigError      - the site's settings file is wrong (our side; fix the .toml).
 * SiteLayoutError  - the page no longer matches the settings (the site changed; update selectors).
 * SiteBlockedError - the site showed a bot check / block page (Cloudflare, CloudFront 403...).
+* SiteDownError    - the site itself is broken or offline (502/503, Cloudflare 52x such as
+                     "526: Invalid SSL certificate"). Nothing to fix on our side; retried next run.
 """
 
 from __future__ import annotations
@@ -25,6 +27,10 @@ class SiteLayoutError(SiteEngineError):
 
 class SiteBlockedError(SiteLayoutError):
     """The site answered with a bot check or block page instead of content."""
+
+
+class SiteDownError(SiteLayoutError):
+    """The site answered with a server error page (it is down or misconfigured), not content."""
 
 
 def is_stop_request(exc: BaseException) -> bool:

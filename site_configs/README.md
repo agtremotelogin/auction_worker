@@ -161,3 +161,4 @@ Auctioneer = { value = "twinportsbid" }
 | `ConfigError`        | the file is wrong (unknown key, bad locator, missing URL field). Fix the file. |
 | `SiteLayoutError`    | no cards, or every card misses a required field. The site changed, so update the selectors. |
 | `SiteBlockedError`   | Cloudflare or a similar "verify you are human" page. We don't bypass it.  |
+| `SiteDownError`      | the site is broken or offline (502/503, Cloudflare "526: Invalid SSL certificate"...). Nothing to fix here; it is tried again next run. |

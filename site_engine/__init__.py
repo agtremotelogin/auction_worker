@@ -11,12 +11,12 @@ Developer commands: `python -m site_engine check | try | compare` (see __main__.
 
 from site_engine.config import STANDARD_COLUMNS, SiteConfig, load_site_config
 from site_engine.engine import EngineServices, RunResult, RunStats, SiteRunner
-from site_engine.errors import ConfigError, SiteBlockedError, SiteEngineError, SiteLayoutError
+from site_engine.errors import ConfigError, SiteBlockedError, SiteDownError, SiteEngineError, SiteLayoutError
 from site_engine.registry import all_config_paths, config_path, find_site_config
 
 __all__ = [
     "STANDARD_COLUMNS", "SiteConfig", "load_site_config",
     "EngineServices", "RunResult", "RunStats", "SiteRunner",
-    "ConfigError", "SiteBlockedError", "SiteEngineError", "SiteLayoutError",
+    "ConfigError", "SiteBlockedError", "SiteDownError", "SiteEngineError", "SiteLayoutError",
     "all_config_paths", "config_path", "find_site_config",
 ]
